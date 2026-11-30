@@ -85,16 +85,30 @@
     <section class="sm-tv-cal"><%- include('_sheet-cal') %></section>
   </div>
   <%# Followers slide: studio.js shows the board for 45 seconds, then this for 15, and repeats. %>
-  <section class="sm-tv-ig" data-tv-ig hidden aria-label="Instagram followers">
-    <h2>Instagram Followers</h2>
+  <section class="sm-tv-ig" data-tv-ig hidden aria-label="Instagram followers and YouTube subscribers">
+    <h2>Instagram &amp; YouTube</h2>
     <div class="sm-tv-ig-grid">
-      <% igPages.forEach(function (f) { var ok = f.live && !f.noData; %>
+      <%# The account's own profile picture, copied to uploads/ by the sync. The circle is always there, so the numbers
+          line up across the cards; it shows the letters when there is no picture or its file is gone. %>
+      <% var dp = function (src, letters) { return '<span class="sm-tv-ig-dp">' + letters + (src ? '<img src="' + V.esc(src) + '" alt="" onerror="this.remove()">' : '') + '</span>'; }; %>
+      <% var gain = function (n) { return (n >= 0 ? '+' : '−') + V.fmtNum(Math.abs(n)) + ' this month'; }; %>
+      <% igPages.forEach(function (f) { var ok = f.live && !f.noData, y = f.yt; %>
         <div class="sm-tv-ig-card" style="--pc:<%= f.page.color %>">
           <b><%= f.page.name %></b>
-          <small><%= f.page.handle %></small>
-          <strong><%= ok ? V.fmtNum(f.current) : '—' %></strong>
-          <span><%= !ok ? 'Instagram not connected' : (f.net >= 0 ? '+' : '−') + V.fmtNum(Math.abs(f.net)) + ' this month' %></span>
-          <% if (ok && f.asOf) { %><span class="sm-tv-ig-old">Last updated <%= V.fmtDate(f.asOf) %></span><% } %>
+          <div class="sm-tv-ig-stat">
+            <%- dp(ok && f.picture, 'IG') %>
+            <small>Instagram followers</small>
+            <strong><%= ok ? V.fmtNum(f.current) : '—' %></strong>
+            <span><%= ok ? gain(f.net) : 'Instagram not connected' %></span>
+            <% if (ok && f.asOf) { %><span class="sm-tv-ig-old">Last updated <%= V.fmtDate(f.asOf) %></span><% } %>
+          </div>
+          <div class="sm-tv-ig-stat">
+            <%- dp(y && y.picture, 'YT') %>
+            <small>YouTube subscribers</small>
+            <strong><%= y ? V.fmtNum(y.current) : '—' %></strong>
+            <% if (!y) { %><span>YouTube not connected</span><% } %>
+            <% if (y && y.asOf) { %><span class="sm-tv-ig-old">Last updated <%= V.fmtDate(y.asOf) %></span><% } %>
+          </div>
         </div>
       <% }) %>
     </div>

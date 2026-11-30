@@ -14,6 +14,7 @@ const A = require('../lib/studio/actions');
 const Store = require('../lib/studio/store');
 const Nav = require('../lib/studio/nav');
 const IG = require('../lib/studio/instagram');
+const YT = require('../lib/studio/youtube');
 const Sched = require('../lib/studio/schedule');
 
 const router = express.Router();
@@ -725,6 +726,10 @@ router.get('/settings', (req, res) => {
         return { page: p, status: state.status[p.id], hasToken: !!(tokens[p.id] && tokens[p.id].token), latest, days: snaps.length };
       });
     })(),
+    youtube: (() => {
+      const state = YT.ytState(studio);
+      return { hasKey: !!YT.apiKey(), rows: C.PAGES.map((p) => ({ page: p, status: state.status[p.id], latest: state.snapshots[p.id].slice(-1)[0] || null })) };
+    })(),
     igApiVersion: IG.API_VERSION,
     IGREMIND: IG.REMIND_DAYS,
     scheduleHistory: (studio.scheduleHistory || []).slice(-15).reverse()
@@ -883,6 +888,40 @@ router.post('/instagram/refresh', requireManager, async (req, res) => {
     flash(req, 'error', 'Could not refresh follower counts. Try again.');
   }
   res.redirect(303, '/social-media/settings#instagram');
+});
+
+// ---------------------------------------------------------------- YouTube subscribers (admin)
+// The API key is sent once from the admin form, tried against the first channel, and stored in
+// the private token file (never db.json). It is never rendered back to any page.
+const ytDeps = { loadDb: load, saveDb: save, getStudio: Store.getStudio };
+function ytFlash(req, r) {
+  if (r.noKey) flash(req, 'info', 'No YouTube API key is saved yet.');
+  else if (r.failed.length) flash(req, 'error', `Updated ${r.synced.length} channel(s). Failed: ${r.failed.map((f) => `${C.getPage(f.pageId).youtube} — ${f.message}`).join('; ')}`);
+  else flash(req, 'success', `Subscriber counts updated for ${r.synced.length} channel(s).`);
+}
+router.post('/youtube/connect', requireManager, async (req, res) => {
+  const key = String(req.body.key || '').trim();
+  try {
+    if (!/^[A-Za-z0-9_-]{20,120}$/.test(key)) throw new YT.YtError('That does not look like a YouTube API key. Copy the whole key from Google Cloud, Credentials.');
+    // A problem with the first channel itself (not found, hidden count) says nothing about the key.
+    await YT.fetchChannel(key, C.PAGES[0].youtube).catch((e) => { if (!e.channel) throw e; });
+    YT.saveKey(key);
+    ytFlash(req, await YT.syncAll(ytDeps));
+  } catch (e) {
+    if (!(e instanceof YT.YtError)) console.error('[youtube] connect failed:', e.message);
+    flash(req, 'error', e instanceof YT.YtError ? e.message : 'Could not save the key. Try again.');
+  }
+  res.redirect(303, '/social-media/settings#youtube');
+});
+
+router.post('/youtube/refresh', requireManager, async (req, res) => {
+  try {
+    ytFlash(req, await YT.syncAll(ytDeps));
+  } catch (e) {
+    console.error('[youtube] refresh failed:', e.message);
+    flash(req, 'error', 'Could not refresh subscriber counts. Try again.');
+  }
+  res.redirect(303, '/social-media/settings#youtube');
 });
 
 // Links/unlinks roster slots to EXISTING PMS users. Never creates or edits user accounts.
@@ -1280,9 +1319,17 @@ sheet.get('/', (req, res) => {
     const fSource = F.sources(req.sm.studio);
     // asOf: the day of the latest reading, given only when it is older than yesterday (the daily sync stopped or failed).
     const readOn = (id) => { const p = [...fHistory].reverse().find((x) => Number.isFinite(x[id])); return p ? p.date : null; };
+    // YouTube: the channel's latest saved subscriber count (null until the first reading). No monthly gain:
+    // YouTube rounds its counts, so a difference between two of them would mislead.
+    const ytState = YT.ytState(req.sm.studio);
+    const ytOf = (id) => {
+      const last = ytState.snapshots[id][ytState.snapshots[id].length - 1];
+      return last ? { current: last.subscribers, picture: ytState.status[id].picture, asOf: last.date < F.shiftDay(today, -1) ? last.date : null } : null;
+    };
+    const igStatus = IG.igState(req.sm.studio).status;
     const igPages = C.PAGES.map((p) => {
       const day = readOn(p.id);
-      return { page: p, live: fSource[p.id] === 'live', asOf: day && day < F.shiftDay(today, -1) ? day : null, ...F.summarize(fHistory, p.id, today.slice(0, 7) + '-01', today) };
+      return { yt: ytOf(p.id), picture: igStatus[p.id].picture, page: p, live: fSource[p.id] === 'live', asOf: day && day < F.shiftDay(today, -1) ? day : null, ...F.summarize(fHistory, p.id, today.slice(0, 7) + '-01', today) };
     });
     return res.render('social/sheet-board', { ...locals, igPages, stats, byPage, all: count(monthRows), unassigned: count(monthRows.filter((r) => ownerKey(r) === 'none')) });
   }

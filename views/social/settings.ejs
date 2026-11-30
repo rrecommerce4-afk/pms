@@ -2,7 +2,7 @@
 <%
   var a = sm.actor, st = sm.settings, people = sm.people, can = a.isManager;
   var wTotal = Object.keys(st.weights).reduce(function (s, k) { return s + st.weights[k]; }, 0);
-  var sections = [['access', 'Studio access'], ['instagram', 'Instagram connection'], ['schedule', 'Publishing Schedule'], ['members', 'Studio members'], ['targets', 'Monthly targets'], ['teams', 'Page teams'], ['editors', 'Editing team'], ['deadlines', 'Task deadlines'], ['priorities', 'Priorities'], ['weights', 'Scoring weights'], ['ranking', 'Ranking rules'], ['notifications', 'Notifications'], ['display', 'Display'], ['followers', 'Demo followers']];
+  var sections = [['access', 'Studio access'], ['instagram', 'Instagram connection'], ['youtube', 'YouTube subscribers'], ['schedule', 'Publishing Schedule'], ['members', 'Studio members'], ['targets', 'Monthly targets'], ['teams', 'Page teams'], ['editors', 'Editing team'], ['deadlines', 'Task deadlines'], ['priorities', 'Priorities'], ['weights', 'Scoring weights'], ['ranking', 'Ranking rules'], ['notifications', 'Notifications'], ['display', 'Display'], ['followers', 'Demo followers']];
   var hidden = function () { return '<input type="hidden" name="_csrf" value="' + V.esc(sm.csrf) + '">'; };
 %>
 <div class="container container-wide sm">
@@ -64,6 +64,31 @@
               <form method="POST" action="/social-media/instagram/renew" style="margin:0"><%- hidden() %><button class="btn small outline" type="submit">Renew tokens now</button></form>
               <span class="sm-muted">Counts update and tokens renew automatically while the PMS server is running. Admins get a reminder popup if a token gets within <%= IGREMIND %> days of expiry or a daily update fails.</span>
             </div>
+          <% } %>
+        </div>
+      </div>
+
+      <div class="list-card sm-section" id="youtube">
+        <div class="list-card-head section-card-head"><div><h2>YouTube subscribers</h2><p class="sm-muted">Real subscriber counts for the four channels through the YouTube Data API, shown on the TV board. One API key from Google Cloud (Credentials) covers all four. The key is stored in a private server file — not in the database — and is never shown again after saving. Counts update automatically every 3 hours. YouTube rounds counts to three significant figures (1,28,832 comes back as 1,28,000).</p></div><%- youtube.hasKey ? V.liveBadge('Key saved') : V.demoBadge('No API key') %></div>
+        <div class="sm-pad">
+          <% youtube.rows.forEach(function (row) { var ys = row.status || {}; %>
+            <div class="sm-member-row" style="align-items:flex-start">
+              <div class="who" style="--pc:<%= row.page.color %>;--pcs:<%= row.page.soft %>">
+                <b><%= row.page.name %></b> <span class="sm-muted"><%= row.page.youtube %></span>
+                <dl class="sm-kv" style="font-size:12px;margin-top:6px">
+                  <dt>Subscribers</dt><% if (row.latest) { %><dd><b><%= V.fmtNum(row.latest.subscribers) %></b> · <%= V.fmtDateTime(row.latest.at) %><% if (ys.title) { %> · <span class="sm-muted"><%= ys.title %></span><% } %></dd><% } else { %><dd class="sm-muted">No reading yet</dd><% } %>
+                  <% if (ys.lastError) { %><dt>Last error</dt><dd class="red-txt"><%= ys.lastError %> <span class="sm-muted">(<%= V.fmtDateTime(ys.lastErrorAt) %>)</span></dd><% } %>
+                </dl>
+              </div>
+            </div>
+          <% }) %>
+          <% if (can) { %>
+            <form method="POST" action="/social-media/youtube/connect" class="sm-inline-inputs" autocomplete="off" style="margin-top:12px">
+              <%- hidden() %>
+              <input type="password" name="key" required minlength="20" maxlength="120" autocomplete="off" placeholder="<%= youtube.hasKey ? 'Paste a new API key to replace' : 'Paste YouTube API key' %>" aria-label="YouTube API key" style="flex:1;min-width:0;border:1px solid var(--border);border-radius:6px;padding:8px 10px;font:inherit">
+              <button class="btn small" type="submit"><%= youtube.hasKey ? 'Replace key' : 'Save key' %></button>
+            </form>
+            <% if (youtube.hasKey) { %><form method="POST" action="/social-media/youtube/refresh" style="margin-top:10px"><%- hidden() %><button class="btn small outline" type="submit">Fetch subscriber counts now</button></form><% } %>
           <% } %>
         </div>
       </div>

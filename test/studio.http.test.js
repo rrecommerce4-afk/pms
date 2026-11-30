@@ -792,7 +792,12 @@ test('Content Sheet Save: one button saves every changed row; a refused row save
   // TV board: the followers slide lists all four pages, with no number for a page that is not connected.
   const slide = (await admin.get('/content-sheet?view=board')).text.split('data-tv-ig')[1];
   assert.equal(slide.match(/sm-tv-ig-card/g).length, 4);
-  assert.match(slide, /@rajarani_stencil<\/small>\s*<strong>(—|[\d,]+)<\/strong>/);
+  assert.equal(slide.match(/<small>Instagram followers<\/small>\s*<strong>(—|[\d,]+)<\/strong>/g).length, 4);
+  assert.equal(slide.match(/<small>YouTube subscribers<\/small>\s*<strong>—<\/strong>\s*<span>YouTube not connected/g).length, 4, 'no YouTube key in the tests');
+  // Settings: the YouTube key form is there for an admin, and a malformed key is refused without being saved.
+  assert.match((await admin.get('/social-media/settings')).text, /action="\/social-media\/youtube\/connect"/);
+  assert.equal((await admin.post('/social-media/youtube/connect', { _csrf: admin.token, key: 'short' })).location, '/social-media/settings#youtube');
+  assert.match((await admin.get('/social-media/settings')).text, /does not look like a YouTube API key/);
   // TV board: someone working on two pages is listed once per page, page first, with each page's own counts.
   const stencilBase = { _csrf: admin.token, pageId: 'stencil', month: '2026-12' };
   await admin.post('/content-sheet/save', { ...stencilBase, 'd2026-12-24.name': 'Stencil one', 'd2026-12-24.shootStatus': 'Done', 'd2026-12-25.name': 'Stencil two', 'd2026-12-25.shootStatus': 'Done' });
