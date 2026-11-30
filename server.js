@@ -20,6 +20,7 @@ const { resolveActor, canSeeSheet } = require('./lib/studio/permissions');
 const { STUDIO_NAV } = require('./lib/studio/nav');
 const instagram = require('./lib/studio/instagram');
 const youtube = require('./lib/studio/youtube');
+const posts = require('./lib/studio/posts');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -101,6 +102,8 @@ seedAdminIfNeeded();
 instagram.startScheduler({ loadDb: load, saveDb: save, getStudio });
 // YouTube subscriber sync for the four channels (no-op until an API key is saved).
 youtube.startScheduler({ loadDb: load, saveDb: save, getStudio });
+// Post numbers (views, likes, comments) for the Top Posts screen and TV slide.
+posts.startScheduler({ loadDb: load, saveDb: save, getStudio });
 
 app.listen(PORT, () => {
   console.log(`PMS running at http://localhost:${PORT}`);

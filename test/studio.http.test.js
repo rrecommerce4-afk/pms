@@ -176,7 +176,7 @@ test('Studio appears in the sidebar only for users who can open it', async () =>
     const page = await c.get('/social-media');
     assert.equal(page.status, 200);
     assert.match(page.text, /DEMO DATA — INSTAGRAM NOT CONNECTED/);
-    assert.equal((page.text.match(/nav-sub-link/g) || []).length, 11, 'all 11 Studio screens in the sidebar');
+    assert.equal((page.text.match(/nav-sub-link/g) || []).length, 12, 'all 12 Studio screens in the sidebar');
   }
   const other = new Client();
   await other.login(U.other);
@@ -798,6 +798,13 @@ test('Content Sheet Save: one button saves every changed row; a refused row save
   assert.match((await admin.get('/social-media/settings')).text, /action="\/social-media\/youtube\/connect"/);
   assert.equal((await admin.post('/social-media/youtube/connect', { _csrf: admin.token, key: 'short' })).location, '/social-media/settings#youtube');
   assert.match((await admin.get('/social-media/settings')).text, /does not look like a YouTube API key/);
+  // Top Posts: the screen opens for the team with nothing read yet, and the TV board leaves the empty slide out.
+  const postsPage = await admin.get('/social-media/posts');
+  assert.equal(postsPage.status, 200);
+  assert.match(postsPage.text, /No posts have been read yet/);
+  assert.ok(postsPage.text.includes('href="/social-media/posts"'), 'listed in the Studio menu');
+  assert.equal((await admin.get('/content-sheet?view=board')).text.includes('sm-tv-top'), false);
+  assert.equal((await admin.post('/social-media/posts/refresh', { _csrf: admin.token })).location, '/social-media/posts');
   // TV board: someone working on two pages is listed once per page, page first, with each page's own counts.
   const stencilBase = { _csrf: admin.token, pageId: 'stencil', month: '2026-12' };
   await admin.post('/content-sheet/save', { ...stencilBase, 'd2026-12-24.name': 'Stencil one', 'd2026-12-24.shootStatus': 'Done', 'd2026-12-25.name': 'Stencil two', 'd2026-12-25.shootStatus': 'Done' });

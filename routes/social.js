@@ -15,6 +15,7 @@ const Store = require('../lib/studio/store');
 const Nav = require('../lib/studio/nav');
 const IG = require('../lib/studio/instagram');
 const YT = require('../lib/studio/youtube');
+const Posts = require('../lib/studio/posts');
 const Sched = require('../lib/studio/schedule');
 
 const router = express.Router();
@@ -589,6 +590,32 @@ router.get('/tasks', (req, res) => {
 });
 
 // ---------------------------------------------------------------- 9. Employee Ranking
+// ---------------------------------------------------------------- Top Posts
+// Posts of one month on Instagram and YouTube, best first (see lib/studio/posts.js).
+router.get('/posts', (req, res) => {
+  const { studio, now } = req.sm;
+  const thisMonth = W.localDay(now).slice(0, 7);
+  const month = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : thisMonth;
+  const pageId = C.PAGE_IDS.includes(req.query.page) ? req.query.page : '';
+  const platform = ['ig', 'yt'].includes(req.query.platform) ? req.query.platform : '';
+  const state = Posts.postState(studio);
+  const months = [...new Set([thisMonth, month].concat(state.list.map((p) => W.localDay(p.at).slice(0, 7))))].sort().reverse();
+  render(res, 'posts', 'Top Posts', { month, months, pageId, platform, posts: Posts.topPosts(studio, { month, pageId, platform }), syncedAt: state.syncedAt || null, errors: Object.entries(state.errors) });
+});
+
+router.post('/posts/refresh', requireManager, async (req, res) => {
+  try {
+    const r = await Posts.syncAll({ loadDb: load, saveDb: save, getStudio: Store.getStudio });
+    if (r.nothing) flash(req, 'info', 'Nothing to read yet: connect a page to Instagram or save the YouTube API key in Settings.');
+    else if (r.failed.length) flash(req, 'error', `Updated ${r.synced.length} source(s). Failed: ${r.failed.map((f) => `${f.source} — ${f.message}`).join('; ')}`);
+    else flash(req, 'success', `Post numbers updated from ${r.synced.length} source(s).`);
+  } catch (e) {
+    console.error('[posts] refresh failed:', e.message);
+    flash(req, 'error', 'Could not read the posts. Try again.');
+  }
+  res.redirect(303, '/social-media/posts');
+});
+
 router.get('/ranking', (req, res) => {
   const { studio, now, users } = req.sm;
   const range = res.locals.sm.range;
@@ -1331,7 +1358,9 @@ sheet.get('/', (req, res) => {
       const day = readOn(p.id);
       return { yt: ytOf(p.id), picture: igStatus[p.id].picture, page: p, live: fSource[p.id] === 'live', asOf: day && day < F.shiftDay(today, -1) ? day : null, ...F.summarize(fHistory, p.id, today.slice(0, 7) + '-01', today) };
     });
-    return res.render('social/sheet-board', { ...locals, igPages, stats, byPage, all: count(monthRows), unassigned: count(monthRows.filter((r) => ownerKey(r) === 'none')) });
+    // Top posts slide: this calendar month's five best posts across all pages.
+    const topPosts = Posts.topPosts(req.sm.studio, { month: today.slice(0, 7), limit: 5 }).map((p) => ({ ...p, page: C.getPage(p.pageId) }));
+    return res.render('social/sheet-board', { ...locals, igPages, topPosts, stats, byPage, all: count(monthRows), unassigned: count(monthRows.filter((r) => ownerKey(r) === 'none')) });
   }
   renderSheet(req, res, pageId, month);
 });

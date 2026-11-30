@@ -1,0 +1,58 @@
+<%- include('../partials/header') %>
+<%
+  var NAME = { ig: 'Instagram', yt: 'YouTube' };
+  var val = function (n) { return n === null || n === undefined ? '<span class="muted" title="Not provided for this post">—</span>' : V.fmtNum(n); };
+  var monthLabel = function (m) { return V.fmtDate(m + '-01', 'month'); };
+%>
+<div class="container container-wide sm">
+  <%- include('_bar') %>
+  <div class="page-head">
+    <div>
+      <div class="eyebrow-date">SOCIAL MEDIA STUDIO</div>
+      <h1>Top Posts</h1>
+      <p>The posts of <%= monthLabel(month) %> on Instagram and YouTube, best first, so you can see what worked and make more of it. Posts are read from the accounts themselves, from each page's last 50 posts. Ranked by views; a post whose views are not known is listed after those, by likes.</p>
+    </div>
+    <% if (sm.actor.isManager) { %><form method="POST" action="/social-media/posts/refresh"><input type="hidden" name="_csrf" value="<%= sm.csrf %>"><button class="btn outline" type="submit">Fetch posts now</button></form><% } %>
+  </div>
+
+  <% errors.forEach(function (e) { var parts = e[0].split(':'); %>
+    <div class="sm-flash error"><%= NAME[parts[0]] %> · <%= C.getPage(parts[1]).name %>: the last update failed, so older numbers are shown. <%= e[1] %></div>
+  <% }) %>
+
+  <div class="list-card sm-section">
+    <div class="list-card-head section-card-head">
+      <div><h2><%= posts.length %> post<%= posts.length === 1 ? '' : 's' %></h2><p class="sm-muted"><%= syncedAt ? 'Numbers last updated ' + V.fmtDateTime(syncedAt) + '. They update automatically every 6 hours.' : 'No posts have been read yet.' %></p></div>
+      <form class="sm-filters" method="GET" action="/social-media/posts">
+        <select class="filter-select" name="month" data-autosubmit aria-label="Month"><% months.forEach(function (m) { %><option value="<%= m %>" <%= m === month ? 'selected' : '' %>><%= monthLabel(m) %></option><% }) %></select>
+        <select class="filter-select" name="page" data-autosubmit aria-label="Page"><option value="">All pages</option><% C.PAGES.forEach(function (p) { %><option value="<%= p.id %>" <%= pageId === p.id ? 'selected' : '' %>><%= p.shortName %></option><% }) %></select>
+        <select class="filter-select" name="platform" data-autosubmit aria-label="Platform"><option value="">Instagram and YouTube</option><option value="ig" <%= platform === 'ig' ? 'selected' : '' %>>Instagram</option><option value="yt" <%= platform === 'yt' ? 'selected' : '' %>>YouTube</option></select>
+      </form>
+    </div>
+    <% if (posts.length) { %>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>#</th><th>Post</th><th>Page</th><th>Platform</th><th>Type</th><th>Published</th><th style="text-align:right">Views</th><th style="text-align:right">Likes</th><th style="text-align:right">Comments</th></tr></thead>
+          <tbody>
+            <% posts.forEach(function (p, i) { %>
+              <tr>
+                <td><b><%= i + 1 %></b></td>
+                <td style="max-width:340px"><% if (/^https:\/\//.test(p.url)) { %><a href="<%= p.url %>" target="_blank" rel="noopener noreferrer"><%= p.title %></a><% } else { %><%= p.title %><% } %></td>
+                <td><%- V.pageBadge(p.pageId) %></td>
+                <td><%= NAME[p.platform] %></td>
+                <td><%= p.kind %></td>
+                <td><%= V.fmtDate(p.at) %></td>
+                <td style="text-align:right"><b><%- val(p.views) %></b></td>
+                <td style="text-align:right"><%- val(p.likes) %></td>
+                <td style="text-align:right"><%- val(p.comments) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } else { %>
+      <div class="empty-state"><div class="empty-state-title">No posts for <%= monthLabel(month) %><%= pageId || platform ? ' with these filters' : '' %></div><div class="empty-state-sub"><%= syncedAt ? 'Try another month, page or platform.' : 'Posts appear once a page is connected to Instagram or the YouTube API key is saved in Settings.' %></div></div>
+    <% } %>
+  </div>
+  <p class="sm-muted">Instagram views need the insights permission on each page's access token; without it Instagram gives likes and comments only. YouTube numbers are the public ones.</p>
+</div>
+<%- include('../partials/footer') %>
