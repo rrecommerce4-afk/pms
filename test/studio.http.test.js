@@ -803,6 +803,9 @@ test('Content Sheet Save: one button saves every changed row; a refused row save
   assert.equal(postsPage.status, 200);
   assert.match(postsPage.text, /No posts have been read yet/);
   assert.ok(postsPage.text.includes('href="/social-media/posts"'), 'listed in the Studio menu');
+  // A month that does not exist falls back to this month instead of showing a made-up one.
+  const badMonth = (await admin.get('/social-media/posts?month=9999-99')).text;
+  assert.equal(badMonth.includes('value="9999-99"') || badMonth.includes('10007'), false);
   assert.equal((await admin.get('/content-sheet?view=board')).text.includes('sm-tv-top'), false);
   assert.equal((await admin.post('/social-media/posts/refresh', { _csrf: admin.token })).location, '/social-media/posts');
   // TV board: someone working on two pages is listed once per page, page first, with each page's own counts.
