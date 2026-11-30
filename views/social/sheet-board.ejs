@@ -90,7 +90,7 @@
       <symbol id="lg-ig" viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="6" fill="url(#lg-ig-fill)"/><rect x="5.3" y="5.3" width="13.4" height="13.4" rx="4" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16.3" cy="7.7" r="1.1" fill="#fff"/></symbol>
       <symbol id="lg-yt" viewBox="0 0 34 24"><rect width="34" height="24" rx="6.5" fill="#FF0000"/><path d="M13.6 6.9v10.2l8.8-5.1z" fill="#fff"/></symbol>
   </svg>
-  <%# Slides: studio.js shows the board for 45 seconds, then the next slide for 15, and repeats. %>
+  <%# Followers slide: studio.js shows the board for 45 seconds, then this for 15, and repeats. %>
   <section class="sm-tv-ig" data-tv-slide data-tv-ig hidden aria-label="Instagram followers and YouTube subscribers">
     <h2>Our Social Media</h2>
     <div class="sm-tv-ig-grid">
@@ -114,25 +114,6 @@
       <% }) %>
     </div>
   </section>
-  <%# Top posts slide: left out while no post of this month has been read. %>
-  <% if (topPosts.length) { %>
-    <section class="sm-tv-ig sm-tv-top" data-tv-slide hidden aria-label="Top posts this month">
-      <h2>Top Posts · <%= V.fmtDate(today.slice(0, 7) + '-01', 'month') %></h2>
-      <ol>
-        <% topPosts.forEach(function (p, i) { var pg = p.page, byViews = p.views !== null; %>
-          <li style="--pc:<%= pg.color %>">
-            <span class="sm-tv-top-rank"><%= i + 1 %></span>
-            <span class="sm-tv-top-thumb"><svg aria-hidden="true"><use href="#lg-<%= p.platform %>"/></svg><% if (p.thumb) { %><img src="<%= p.thumb %>" alt="" onerror="this.remove()"><% } %></span>
-            <div class="sm-tv-top-what">
-              <b><%= p.title %></b>
-              <p><svg class="sm-tv-ig-logo <%= p.platform %>" aria-hidden="true"><use href="#lg-<%= p.platform %>"/></svg><span><%= pg.name %> · <%= p.kind %> · <%= V.fmtDate(p.at, 'short') %></span></p>
-            </div>
-            <div class="sm-tv-top-num"><strong><%= V.fmtNum(byViews ? p.views : p.likes) %></strong><small><%= byViews ? 'views' : 'likes' %></small></div>
-          </li>
-        <% }) %>
-      </ol>
-    </section>
-  <% } %>
 </div>
 <script src="/studio.js" defer></script>
 </body>

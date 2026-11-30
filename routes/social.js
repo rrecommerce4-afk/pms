@@ -1358,9 +1358,7 @@ sheet.get('/', (req, res) => {
       const day = readOn(p.id);
       return { yt: ytOf(p.id), picture: igStatus[p.id].picture, page: p, live: fSource[p.id] === 'live', asOf: day && day < F.shiftDay(today, -1) ? day : null, ...F.summarize(fHistory, p.id, today.slice(0, 7) + '-01', today) };
     });
-    // Top posts slide: this calendar month's five best posts across all pages.
-    const topPosts = Posts.topPosts(req.sm.studio, { month: today.slice(0, 7), limit: 5 }).map((p) => ({ ...p, page: C.getPage(p.pageId) }));
-    return res.render('social/sheet-board', { ...locals, igPages, topPosts, stats, byPage, all: count(monthRows), unassigned: count(monthRows.filter((r) => ownerKey(r) === 'none')) });
+    return res.render('social/sheet-board', { ...locals, igPages, stats, byPage, all: count(monthRows), unassigned: count(monthRows.filter((r) => ownerKey(r) === 'none')) });
   }
   renderSheet(req, res, pageId, month);
 });

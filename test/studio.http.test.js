@@ -798,7 +798,7 @@ test('Content Sheet Save: one button saves every changed row; a refused row save
   assert.match((await admin.get('/social-media/settings')).text, /action="\/social-media\/youtube\/connect"/);
   assert.equal((await admin.post('/social-media/youtube/connect', { _csrf: admin.token, key: 'short' })).location, '/social-media/settings#youtube');
   assert.match((await admin.get('/social-media/settings')).text, /does not look like a YouTube API key/);
-  // Top Posts: the screen opens for the team with nothing read yet, and the TV board leaves the empty slide out.
+  // Top Posts: the screen opens for the team with nothing read yet. It is a Studio screen only, not a TV slide.
   const postsPage = await admin.get('/social-media/posts');
   assert.equal(postsPage.status, 200);
   assert.match(postsPage.text, /No posts have been read yet/);

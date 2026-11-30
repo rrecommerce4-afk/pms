@@ -162,7 +162,7 @@
     }, 60);
   }
 
-  // TV board: 45 seconds of the board, then 15 seconds of a slide (followers, top posts, ... in turn), repeating.
+  // TV board: 45 seconds of the board, then 15 seconds of the followers slide (each slide in turn, if more are added), repeating.
   // A click on a slide goes back to the board.
   var tvSlides = document.querySelectorAll('[data-tv-slide]');
   var tvMain = document.querySelector('.sm-tv-main');

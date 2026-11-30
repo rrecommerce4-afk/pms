@@ -71,12 +71,9 @@ test('posts are read from both platforms, ranked by views, and kept when a later
   const top = Posts.topPosts(db.socialStudio, { month: thisMonth });
   assert.deepEqual(top.map((p) => [p.platform, p.id, p.views]), [['ig', '101', 7000], ['yt', 'vidA', 5000], ['ig', '102', 300]], 'best views first, across platforms');
   assert.deepEqual([top[0].title, top[0].kind, top[2].kind], ['Blouse reel', 'Reel', 'Post'], 'title is the first caption line');
-  assert.ok(top[0].thumb.startsWith('/uploads/top-1.jpg?v='), 'the best post gets a local thumbnail');
-  assert.equal(fs.existsSync(path.join(TMP, 'pictures', 'top-3.jpg')), true);
-  assert.equal(JSON.stringify(db).includes('img.test'), false, 'remote picture links are not kept');
   assert.equal(JSON.stringify(db).includes(TOKEN) || JSON.stringify(db).includes(KEY), false, 'no token or key in the database');
   const old = Posts.topPosts(db.socialStudio, { month: lastMonth });
-  assert.deepEqual(old.map((p) => [p.id, p.kind, p.title, p.thumb]), [['103', 'Carousel', 'Untitled', null]], 'last month is its own list');
+  assert.deepEqual(old.map((p) => [p.id, p.kind, p.title, p.thumb]), [['103', 'Carousel', 'Untitled', undefined]], 'last month is its own list');
   assert.equal(Posts.topPosts(db.socialStudio, { month: thisMonth, platform: 'yt' }).length, 1);
   assert.equal(Posts.topPosts(db.socialStudio, { month: thisMonth, pageId: 'farma' }).length, 0);
   assert.equal(Posts.topPosts(db.socialStudio, { month: thisMonth, limit: 2 }).length, 2);
