@@ -162,6 +162,20 @@
     }, 60);
   }
 
+  // TV board: 45 seconds of the board, then 15 seconds of the Instagram followers slide, repeating.
+  // A click on the slide goes back to the board.
+  var tvIg = document.querySelector('[data-tv-ig]');
+  var tvMain = document.querySelector('.sm-tv-main');
+  if (tvIg && tvMain) {
+    var tvSlide = function (show) {
+      tvIg.hidden = !show;
+      tvMain.hidden = show;
+      setTimeout(function () { tvSlide(!show); }, show ? 15000 : 45000);
+    };
+    tvIg.addEventListener('click', function () { tvIg.hidden = true; tvMain.hidden = false; });
+    setTimeout(function () { tvSlide(true); }, 45000);
+  }
+
   // Live clock on the TV board.
   document.querySelectorAll('[data-clock]').forEach(function (el) {
     function tick() { el.textContent = new Date().toLocaleTimeString('en-GB'); }

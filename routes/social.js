@@ -1274,7 +1274,17 @@ sheet.get('/', (req, res) => {
     stats.forEach((s, i) => { s.rank = s.uploaded + s.completed > 0 && i < 3 ? i + 1 : null; });
     // The list runs page by page; the ranking above it stays across all pages.
     const byPage = [...stats].sort((a, b) => SHEET_PAGES.indexOf(a.page.id) - SHEET_PAGES.indexOf(b.page.id));
-    return res.render('social/sheet-board', { ...locals, stats, byPage, all: count(monthRows), unassigned: count(monthRows.filter((r) => ownerKey(r) === 'none')) });
+    // Followers slide: each page's latest saved Instagram reading and its gain so far this calendar month.
+    // A page that is not connected shows no number (the Studio's demo figures are not for the TV).
+    const fHistory = F.history(req.sm.studio, now);
+    const fSource = F.sources(req.sm.studio);
+    // asOf: the day of the latest reading, given only when it is older than yesterday (the daily sync stopped or failed).
+    const readOn = (id) => { const p = [...fHistory].reverse().find((x) => Number.isFinite(x[id])); return p ? p.date : null; };
+    const igPages = C.PAGES.map((p) => {
+      const day = readOn(p.id);
+      return { page: p, live: fSource[p.id] === 'live', asOf: day && day < F.shiftDay(today, -1) ? day : null, ...F.summarize(fHistory, p.id, today.slice(0, 7) + '-01', today) };
+    });
+    return res.render('social/sheet-board', { ...locals, igPages, stats, byPage, all: count(monthRows), unassigned: count(monthRows.filter((r) => ownerKey(r) === 'none')) });
   }
   renderSheet(req, res, pageId, month);
 });

@@ -22,7 +22,7 @@
   };
   var initialsOf = function (name) { return name.split(' ').map(function (w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase(); };
   // The photo uploaded in Settings > Employees, or the initials when there is none.
-  var face = function (p) { return p.photo ? '<img src="' + V.esc(p.photo) + '" alt="">' : V.esc(initialsOf(p.name)); };
+  var face = function (p) { return p.photo ? '<img src="' + V.esc(p.photo) + '" alt="" data-i="' + V.esc(initialsOf(p.name)) + '" onerror="this.replaceWith(this.dataset.i)">' : V.esc(initialsOf(p.name)); };
   var CHIPS = [['pending', 'Pending', 'new'], ['notCompleted', 'Not Completed', 'overdue'], ['completed', 'Completed', 'edited'], ['uploaded', 'Uploaded', 'published']];
   function chips(c, all) {
     var list = CHIPS.filter(function (x) { return all || c[x[0]]; });
@@ -84,6 +84,21 @@
     </aside>
     <section class="sm-tv-cal"><%- include('_sheet-cal') %></section>
   </div>
+  <%# Followers slide: studio.js shows the board for 45 seconds, then this for 15, and repeats. %>
+  <section class="sm-tv-ig" data-tv-ig hidden aria-label="Instagram followers">
+    <h2>Instagram Followers</h2>
+    <div class="sm-tv-ig-grid">
+      <% igPages.forEach(function (f) { var ok = f.live && !f.noData; %>
+        <div class="sm-tv-ig-card" style="--pc:<%= f.page.color %>">
+          <b><%= f.page.name %></b>
+          <small><%= f.page.handle %></small>
+          <strong><%= ok ? V.fmtNum(f.current) : '—' %></strong>
+          <span><%= !ok ? 'Instagram not connected' : (f.net >= 0 ? '+' : '−') + V.fmtNum(Math.abs(f.net)) + ' this month' %></span>
+          <% if (ok && f.asOf) { %><span class="sm-tv-ig-old">Last updated <%= V.fmtDate(f.asOf) %></span><% } %>
+        </div>
+      <% }) %>
+    </div>
+  </section>
 </div>
 <script src="/studio.js" defer></script>
 </body>

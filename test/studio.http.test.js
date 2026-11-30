@@ -789,6 +789,10 @@ test('Content Sheet Save: one button saves every changed row; a refused row save
   }
   assert.match((await admin.get('/content-sheet?page=farma&month=2026-12')).text, /view=board&amp;month=2026-12">TV Board/);
   assert.match((await admin.get('/content-sheet?view=board&month=2026-12')).text, new RegExp('<a href="/content-sheet\\?view=board">Today</a>'));
+  // TV board: the followers slide lists all four pages, with no number for a page that is not connected.
+  const slide = (await admin.get('/content-sheet?view=board')).text.split('data-tv-ig')[1];
+  assert.equal(slide.match(/sm-tv-ig-card/g).length, 4);
+  assert.match(slide, /@rajarani_stencil<\/small>\s*<strong>(—|[\d,]+)<\/strong>/);
   // TV board: someone working on two pages is listed once per page, page first, with each page's own counts.
   const stencilBase = { _csrf: admin.token, pageId: 'stencil', month: '2026-12' };
   await admin.post('/content-sheet/save', { ...stencilBase, 'd2026-12-24.name': 'Stencil one', 'd2026-12-24.shootStatus': 'Done', 'd2026-12-25.name': 'Stencil two', 'd2026-12-25.shootStatus': 'Done' });

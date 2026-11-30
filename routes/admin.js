@@ -421,6 +421,8 @@ function photoUpload(req, res, next) {
       fs.unlink(req.file.path, () => {});
       return res.redirect(settingsRedirect('employees', 'Photo must be a PNG, JPG, WEBP or GIF image.'));
     }
+    // A form refused after the upload (email in use, no department...) must not leave its file behind.
+    res.on('finish', () => { if (req.file && !req.file.kept) fs.unlink(req.file.path, () => {}); });
     next();
   });
 }
@@ -428,6 +430,7 @@ function photoUpload(req, res, next) {
 // Points the user at the newly uploaded photo and deletes the one it replaces.
 function setPhoto(user, file) {
   if (!file) return;
+  file.kept = true;
   if (user.photo) fs.unlink(path.join(__dirname, '..', 'uploads', path.basename(user.photo)), () => {});
   user.photo = '/uploads/' + file.filename;
 }
