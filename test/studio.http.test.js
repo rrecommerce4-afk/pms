@@ -792,8 +792,8 @@ test('Content Sheet Save: one button saves every changed row; a refused row save
   // TV board: the followers slide lists all four pages, with no number for a page that is not connected.
   const slide = (await admin.get('/content-sheet?view=board')).text.split('data-tv-ig')[1];
   assert.equal(slide.match(/sm-tv-ig-card/g).length, 4);
-  assert.equal(slide.match(/<small>Instagram followers<\/small>\s*<strong>(—|[\d,]+)<\/strong>/g).length, 4);
-  assert.equal(slide.match(/<small>YouTube subscribers<\/small>\s*<strong>—<\/strong>\s*<span>YouTube not connected/g).length, 4, 'no YouTube key in the tests');
+  assert.equal(slide.match(/href="#lg-ig"\/><\/svg><span>Instagram<\/span>/g).length, 4, 'every card names Instagram with its logo');
+  assert.equal(slide.match(/href="#lg-yt"\/><\/svg><span>YouTube<\/span>.*?<strong>—<\/strong><p>YouTube not connected<\/p>/g).length, 4, 'no YouTube key in the tests');
   // Settings: the YouTube key form is there for an admin, and a malformed key is refused without being saved.
   assert.match((await admin.get('/social-media/settings')).text, /action="\/social-media\/youtube\/connect"/);
   assert.equal((await admin.post('/social-media/youtube/connect', { _csrf: admin.token, key: 'short' })).location, '/social-media/settings#youtube');

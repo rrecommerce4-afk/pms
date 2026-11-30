@@ -86,29 +86,30 @@
   </div>
   <%# Followers slide: studio.js shows the board for 45 seconds, then this for 15, and repeats. %>
   <section class="sm-tv-ig" data-tv-ig hidden aria-label="Instagram followers and YouTube subscribers">
-    <h2>Instagram &amp; YouTube</h2>
+    <%# The two platform logos, drawn once and reused in every card. %>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs><linearGradient id="lg-ig-fill" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FEDA75"/><stop offset="0.3" stop-color="#FA7E1E"/><stop offset="0.55" stop-color="#D62976"/><stop offset="0.8" stop-color="#962FBF"/><stop offset="1" stop-color="#4F5BD5"/></linearGradient></defs>
+      <symbol id="lg-ig" viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="6" fill="url(#lg-ig-fill)"/><rect x="5.3" y="5.3" width="13.4" height="13.4" rx="4" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16.3" cy="7.7" r="1.1" fill="#fff"/></symbol>
+      <symbol id="lg-yt" viewBox="0 0 34 24"><rect width="34" height="24" rx="6.5" fill="#FF0000"/><path d="M13.6 6.9v10.2l8.8-5.1z" fill="#fff"/></symbol>
+    </svg>
+    <h2>Our Social Media</h2>
     <div class="sm-tv-ig-grid">
-      <%# The account's own profile picture, copied to uploads/ by the sync. The circle is always there, so the numbers
-          line up across the cards; it shows the letters when there is no picture or its file is gone. %>
-      <% var dp = function (src, letters) { return '<span class="sm-tv-ig-dp">' + letters + (src ? '<img src="' + V.esc(src) + '" alt="" onerror="this.remove()">' : '') + '</span>'; }; %>
-      <% var gain = function (n) { return (n >= 0 ? '+' : '−') + V.fmtNum(Math.abs(n)) + ' this month'; }; %>
+      <%# One tile per platform: logo and name first, the account's own picture on the right (left out when
+          there is none or its file is gone), then the count. %>
+      <% var tile = function (o) {
+        return '<div class="sm-tv-ig-stat">'
+          + '<div class="sm-tv-ig-plat"><svg class="sm-tv-ig-logo ' + o.key + '" aria-hidden="true"><use href="#lg-' + o.key + '"/></svg><span>' + o.name + '</span>'
+          + (o.picture ? '<i class="sm-tv-ig-dp"><img src="' + V.esc(o.picture) + '" alt="" onerror="this.parentNode.remove()"></i>' : '') + '</div>'
+          + '<strong>' + (o.on ? V.fmtNum(o.count) : '—') + '</strong>'
+          + '<p>' + (o.on ? o.unit + (o.gain === undefined ? '' : ' <em class="' + (o.gain < 0 ? 'down' : 'up') + '">' + (o.gain < 0 ? '−' : '+') + V.fmtNum(Math.abs(o.gain)) + ' this month</em>') : o.name + ' not connected') + '</p>'
+          + (o.on && o.asOf ? '<p class="sm-tv-ig-old">Last updated ' + V.esc(V.fmtDate(o.asOf)) + '</p>' : '')
+          + '</div>';
+      }; %>
       <% igPages.forEach(function (f) { var ok = f.live && !f.noData, y = f.yt; %>
         <div class="sm-tv-ig-card" style="--pc:<%= f.page.color %>">
           <b><%= f.page.name %></b>
-          <div class="sm-tv-ig-stat">
-            <%- dp(ok && f.picture, 'IG') %>
-            <small>Instagram followers</small>
-            <strong><%= ok ? V.fmtNum(f.current) : '—' %></strong>
-            <span><%= ok ? gain(f.net) : 'Instagram not connected' %></span>
-            <% if (ok && f.asOf) { %><span class="sm-tv-ig-old">Last updated <%= V.fmtDate(f.asOf) %></span><% } %>
-          </div>
-          <div class="sm-tv-ig-stat">
-            <%- dp(y && y.picture, 'YT') %>
-            <small>YouTube subscribers</small>
-            <strong><%= y ? V.fmtNum(y.current) : '—' %></strong>
-            <% if (!y) { %><span>YouTube not connected</span><% } %>
-            <% if (y && y.asOf) { %><span class="sm-tv-ig-old">Last updated <%= V.fmtDate(y.asOf) %></span><% } %>
-          </div>
+          <%- tile({ key: 'ig', name: 'Instagram', unit: 'followers', on: ok, count: f.current, gain: f.net, picture: ok && f.picture, asOf: f.asOf }) %>
+          <%- tile({ key: 'yt', name: 'YouTube', unit: 'subscribers', on: !!y, count: y && y.current, picture: y && y.picture, asOf: y && y.asOf }) %>
         </div>
       <% }) %>
     </div>
