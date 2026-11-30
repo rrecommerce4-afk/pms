@@ -26,6 +26,8 @@
   var CHIPS = [['pending', 'Pending', 'new'], ['notCompleted', 'Not Completed', 'overdue'], ['completed', 'Completed', 'edited'], ['uploaded', 'Uploaded', 'published']];
   function chips(c, all) {
     var list = CHIPS.filter(function (x) { return all || c[x[0]]; });
+    // A person's own count of rows they marked Editing Done: what the leaderboard is ranked by.
+    if (c.edited) list.unshift(['edited', 'Editing Done', 'editing']);
     if (!list.length) return '<p class="sm-tv-empty">No posts this month</p>';
     return '<div class="sm-bstats">' + list.map(function (x) { return '<span class="sm-bstat st-' + x[2] + '"><b>' + c[x[0]] + '</b><small>' + x[1] + '</small></span>'; }).join('') + '</div>';
   }
@@ -60,6 +62,7 @@
             <span class="sm-avatar"><%- face(s.person) %><em><%= s.rank %></em></span>
             <small class="sm-tv-pagename"><%= s.page.shortName %></small>
             <small><%= s.person.name %></small>
+            <small class="sm-podium-score"><b><%= s.edited %></b> editing done</small>
           </a>
         <% }) %>
       </div>

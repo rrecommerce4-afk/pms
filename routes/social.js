@@ -1295,11 +1295,19 @@ sheet.get('/', (req, res) => {
     const nameOf = (id) => names.get(id) || 'Former user';
     // A row belongs to whoever last set its Shoot / Editing / Publish Status ('none' = no status set yet).
     const ownerKey = (r) => { const id = sheetStatusBy(r); return id == null ? 'none' : String(id); };
+    // Editing Done is credited to whoever set that row's Editing Status to Done, even when someone else touched
+    // the row later (for example to publish it); a row with no record of that goes to its owner. null = not edited.
+    const editorKey = (r) => {
+      if (r.editingStatus !== 'Done') return null;
+      const set = r.edits && r.edits.editingStatus;
+      return set && set.by != null ? String(set.by) : ownerKey(r);
+    };
+    // Choosing a person shows the rows they own and the rows they edited.
     // A person is only ever chosen together with a page, as one list entry; a link with just a person (an old TV address) shows everyone.
     const person = req.query.view === 'board' && (req.query.person === 'none' || (/^\d+$/.test(req.query.person || '') && page !== 'all')) ? req.query.person : 'all';
     // A row with only a date is an empty line on the sheet, not a post; a row on a page that no longer exists has no tab or label to show.
     const monthRows = req.sm.studio.contentSheet.rows.filter((r) => (r.publishDate || '').startsWith(month) && sheetRowHasContent(r) && SHEET_PAGES.includes(r.pageId)).sort((a, b) => a.id - b.id);
-    const rows = monthRows.filter((r) => (page === 'all' || r.pageId === page) && (person === 'all' || ownerKey(r) === person));
+    const rows = monthRows.filter((r) => (page === 'all' || r.pageId === page) && (person === 'all' || ownerKey(r) === person || editorKey(r) === person));
     const stageOf = (r) => sheetStage(r, today);
     const locals = {
       page, month, today, pages: C.PAGES, monthDays: monthGrid(new Date(y, m - 1, 1), req.sm.studio.settings.display.weekStartsOn), iso,
@@ -1311,7 +1319,7 @@ sheet.get('/', (req, res) => {
       ownerName: (r) => { const id = sheetStatusBy(r); return id == null ? '' : nameOf(id); }
     };
     if (req.query.view === 'calendar') return res.render('social/sheet-calendar', locals);
-    // Board: month counts per person who set the statuses, ranked by Uploaded then Completed (top 3 get a medal).
+    // Board: month counts per person who set the statuses. The leaderboard is ranked by Editing Done (top 3 get a medal).
     const count = (list) => {
       const c = { total: list.length, pending: 0, notCompleted: 0, completed: 0, uploaded: 0 };
       list.forEach((r) => { c[SHEET_BUCKET[stageOf(r)]]++; });
@@ -1328,16 +1336,21 @@ sheet.get('/', (req, res) => {
     };
     // One entry per page and person: someone working on two pages is listed twice, with each page's own counts.
     const entries = new Map();
+    const entryFor = (pageId, k) => {
+      const id = pageId + ':' + k;
+      if (!entries.has(id)) entries.set(id, { person: { key: k, name: nameOf(Number(k)), photo: (req.sm.users.find((u) => u.id === Number(k)) || {}).photo }, page: C.getPage(pageId), rows: [], edited: 0 });
+      return entries.get(id);
+    };
+    const onBoard = (k) => k !== 'none' && !offBoard(Number(k));
     monthRows.forEach((r) => {
       const k = ownerKey(r);
-      if (k === 'none' || offBoard(Number(k))) return;
-      const id = r.pageId + ':' + k;
-      if (!entries.has(id)) entries.set(id, { person: { key: k, name: nameOf(Number(k)), photo: (req.sm.users.find((u) => u.id === Number(k)) || {}).photo }, page: C.getPage(r.pageId), rows: [] });
-      entries.get(id).rows.push(r);
+      if (onBoard(k)) entryFor(r.pageId, k).rows.push(r);
+      const editor = editorKey(r);
+      if (editor && onBoard(editor)) entryFor(r.pageId, editor).edited++;
     });
-    const stats = [...entries.values()].map((e) => ({ person: e.person, page: e.page, ...count(e.rows) }))
-      .sort((a, b) => b.uploaded - a.uploaded || b.completed - a.completed || b.total - a.total);
-    stats.forEach((s, i) => { s.rank = s.uploaded + s.completed > 0 && i < 3 ? i + 1 : null; });
+    const stats = [...entries.values()].map((e) => ({ person: e.person, page: e.page, edited: e.edited, ...count(e.rows) }))
+      .sort((a, b) => b.edited - a.edited || b.uploaded - a.uploaded || b.completed - a.completed || b.total - a.total);
+    stats.forEach((s, i) => { s.rank = s.edited > 0 && i < 3 ? i + 1 : null; });
     // The list runs page by page; the ranking above it stays across all pages.
     const byPage = [...stats].sort((a, b) => SHEET_PAGES.indexOf(a.page.id) - SHEET_PAGES.indexOf(b.page.id));
     // Followers slide: each page's latest saved Instagram reading and its gain so far this calendar month.

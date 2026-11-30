@@ -584,6 +584,8 @@ body.sm-tv {
 .sm-tv-who b { flex: none; }
 .sm-podium-item .sm-tv-pagename { color: var(--text); font-weight: 700; margin-top: 2px; }
 .sm-podium-item small + small { margin-top: -4px; }
+.sm-podium-item .sm-podium-score { margin-top: 0; color: var(--text); }
+.sm-podium-item .sm-podium-score b { font-size: 13px; }
 .sm-tv-count { color: var(--text-muted); font-size: 13px; }
 .sm-tv-empty { margin: 0; font-size: 12px; color: var(--text-faint); }
 .sm-tv-empty a { color: var(--text); text-decoration: underline; }

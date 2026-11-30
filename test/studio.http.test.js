@@ -806,13 +806,19 @@ test('Content Sheet Save: one button saves every changed row; a refused row save
   assert.equal((await admin.get('/content-sheet?view=board')).text.includes('sm-tv-top'), false);
   assert.equal((await admin.post('/social-media/posts/refresh', { _csrf: admin.token })).location, '/social-media/posts');
   // TV board: someone working on two pages is listed once per page, page first, with each page's own counts.
+  // The leaderboard is ranked by Editing Done, shown under each name.
   const stencilBase = { _csrf: admin.token, pageId: 'stencil', month: '2026-12' };
-  await admin.post('/content-sheet/save', { ...stencilBase, 'd2026-12-24.name': 'Stencil one', 'd2026-12-24.shootStatus': 'Done', 'd2026-12-25.name': 'Stencil two', 'd2026-12-25.shootStatus': 'Done' });
+  await admin.post('/content-sheet/save', { ...stencilBase, 'd2026-12-24.name': 'Stencil one', 'd2026-12-24.shootStatus': 'Done', 'd2026-12-25.name': 'Stencil two', 'd2026-12-25.shootStatus': 'Done', 'd2026-12-25.editingStatus': 'Done' });
   await admin.post('/content-sheet/save', { ...base, 'd2026-12-26.name': 'Farma only', 'd2026-12-26.shootStatus': 'Done' });
   const twoPages = (await admin.get('/content-sheet?view=board&month=2026-12')).text;
   const listed = twoPages.slice(twoPages.indexOf('sm-bstats')).match(/<span class="sm-tv-who"><small>[^<]+<\/small><b>[^<]+<\/b>/g).map((x) => x.replace(/<[^>]+>/g, ' ').trim().replace(/\s+/g, ' '));
   assert.deepEqual(listed, ['Farma Pattern Test Admin', 'Stencil Test Admin'], 'same person, once per page, in page order');
   assert.match(twoPages, /<small>Stencil<\/small><b>Test Admin<\/b><\/span>\s*<span class="sm-tv-count">2<\/span>/);
+  // Both pages have one Editing Done row; the tie goes to Farma, which also has an uploaded post.
+  assert.match(twoPages, /sm-podium-item rank-1[^]*?<small class="sm-tv-pagename">Farma Pattern<\/small>\s*<small>Test Admin<\/small>\s*<small class="sm-podium-score"><b>1<\/b> editing done/);
+  assert.match(twoPages, /sm-podium-item rank-2[^]*?<small class="sm-tv-pagename">Stencil<\/small>\s*<small>Test Admin<\/small>\s*<small class="sm-podium-score"><b>1<\/b> editing done/);
+  assert.equal(twoPages.includes('sm-podium-item rank-3'), false);
+  assert.match(twoPages, /st-editing"><b>1<\/b><small>Editing Done/);
   const onePage = (await admin.get('/content-sheet?view=board&month=2026-12&person=' + U.admin.id + '&page=stencil')).text;
   assert.match(onePage, /Stencil one/);
   assert.doesNotMatch(onePage, /Farma only/);
@@ -911,7 +917,7 @@ test('Content Sheet: admin adds, edits and deletes rows; published link locks; o
   // (Festival post) goes to "No status set yet".
   const board = (await admin.get('/content-sheet?view=board&month=2026-10')).text;
   assert.match(board, /<body class="sm-tv">/);
-  assert.match(board, /sm-podium-item rank-1[^]*?<small class="sm-tv-pagename">Product<\/small>\s*<small>Test Admin<\/small>/);
+  assert.equal(board.includes('sm-podium-item rank-1'), false, 'a published row that was never marked Editing Done earns no place');
   assert.match(board, /<small>Product<\/small><b>Test Admin<\/b><\/span>\s*<span class="sm-tv-count">1<\/span>[^]*?st-published"><b>1<\/b><small>Uploaded/);
   assert.match(board, /<b>No status set yet<\/b><span class="sm-tv-count">1<\/span>[^]*?st-overdue"><b>1<\/b><small>Not Completed/);
   assert.match(board, /class="sm-sc st-overdue" data-sm-open/);
@@ -965,6 +971,15 @@ test('Content Sheet: admin adds, edits and deletes rows; published link locks; o
   assert.equal(edited.shootStatus, 'Done');
   assert.equal(edited.edits.shootStatus.by, U.other.id);
   assert.match((await admin.get('/content-sheet?page=product&month=2026-11')).text, /title="Other Employee · [^"]+">OE</);
+  // TV leaderboard: Editing Done is credited to the person who marked it, even after someone else moves the row on.
+  await other.post('/content-sheet/' + teamRow.id, { _csrf: otherToken, publishDate: '2026-11-02', name: 'Team row', shootStatus: 'Done', editingStatus: 'Done' });
+  await admin.post('/content-sheet/' + teamRow.id, { _csrf: admin.token, publishDate: '2026-11-02', name: 'Team row', shootStatus: 'Done', editingStatus: 'Done', publishStatus: 'Scheduled' });
+  assert.equal(studio().contentSheet.rows.find((r) => r.id === teamRow.id).edits.publishStatus.by, U.admin.id);
+  const credit = (await admin.get('/content-sheet?view=board&month=2026-11')).text;
+  const first = credit.slice(credit.indexOf('sm-podium-item rank-1'), credit.indexOf('sm-podium-item rank-1') + 600);
+  assert.ok(first.includes('<small>Other Employee</small>') && first.includes('<b>1</b> editing done'), 'the editor is first, not the person who scheduled it');
+  assert.equal(credit.includes('sm-podium-item rank-2'), false);
+  assert.ok((await admin.get('/content-sheet?view=board&month=2026-11&page=product&person=' + U.other.id)).text.includes('Team row'), 'choosing the editor shows the row they edited');
   assert.equal((await other.post('/content-sheet/' + teamRow.id, { _csrf: otherToken, remove: '1' })).status, 403);
   assert.equal((await other.post('/content-sheet/access', { _csrf: otherToken, viewers: String(U.bansi.id) })).status, 403);
   assert.equal((await other.get('/social-media')).status, 403);
