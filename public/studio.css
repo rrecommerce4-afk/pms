@@ -501,6 +501,7 @@ body.sm-tv {
   --danger: #F87171; --danger-soft: rgba(248, 113, 113, 0.13);
   --info: #60A5FA; --info-soft: rgba(96, 165, 250, 0.12);
   --purple: #C084FC; --purple-soft: rgba(192, 132, 252, 0.12);
+  --pink: #F472B6; --pink-soft: rgba(244, 114, 182, 0.12);
   margin: 0; height: auto; min-height: 100vh; color: var(--text); background: var(--bg);
 }
 .sm-tv ::-webkit-scrollbar { width: 6px; height: 6px; }
