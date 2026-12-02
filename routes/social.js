@@ -1376,6 +1376,31 @@ sheet.get('/', (req, res) => {
   renderSheet(req, res, pageId, month);
 });
 
+// TV board orders slide: today's order counts, read from the call-order-dashboard (which reads the ERP).
+// A good answer is kept for a minute, so several TVs do not multiply the calls. The dashboard's placeholder
+// numbers ("isMock", shown when it cannot reach the ERP) are never passed on: the TV skips the slide instead.
+// After a failure the next try waits 5 minutes: every try makes the dashboard log in to the ERP again, and a
+// refused login repeated each minute could get that account locked.
+const ORDERS_URL = process.env.PMS_ORDERS_URL || 'http://localhost:4000/api/summary';
+const ORDERS_RETRY_MS = Number(process.env.PMS_ORDERS_RETRY_MS) || 5 * 60000; // override: tests only
+let ordersCache = { until: 0, data: null };
+sheet.get('/orders.json', async (req, res) => {
+  if (Date.now() >= ordersCache.until) {
+    const mine = ordersCache = { until: Date.now() + ORDERS_RETRY_MS, data: null }; // set first: requests arriving meanwhile do not call again
+    try {
+      const r = await fetch(ORDERS_URL, { signal: AbortSignal.timeout(8000) });
+      const o = (await r.json()).orders;
+      if (r.ok && o && !o.isMock && Number.isFinite(o.total)) {
+        mine.data = {};
+        ['total', 'active', 'cancelled', 'returned', 'unfulfilled', 'instagram'].forEach((k) => { if (Number.isFinite(o[k])) mine.data[k] = o[k]; });
+        mine.until = Date.now() + 60000;
+      }
+    } catch (e) { /* dashboard not running or too slow: no numbers */ }
+  }
+  if (!ordersCache.data) return res.status(503).json({});
+  res.json(ordersCache.data);
+});
+
 sheet.post('/access', (req, res) => {
   // Checked here, not by comparing the path: Express also routes /access/ and /ACCESS to this handler.
   if (!res.locals.sheet.admin) return forbidden(res, 'Only an admin can do this on the Content Sheet.');

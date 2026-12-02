@@ -18,6 +18,13 @@ const SOURCE = path.join(ROOT, 'db.json');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'pms-studio-test-'));
 const DB = path.join(TMP, 'db.json');
 const PORT = 4100 + Math.floor(Math.random() * 800);
+// Stand-in for the call-order-dashboard: placeholder numbers on the first call, real ones after.
+let ordersCalls = 0;
+const ordersStub = require('http').createServer((req, res) => {
+  res.setHeader('Content-Type', 'application/json');
+  res.end(JSON.stringify({ orders: ordersCalls++ ? { total: 64, active: 56, cancelled: 5, instagram: 2, unfulfilled: 12, isMock: false } : { total: 64, isMock: true } }));
+}).listen(PORT + 1000, '127.0.0.1');
+test.after(() => ordersStub.close());
 const BASE = `http://127.0.0.1:${PORT}`;
 const PW = 'test-pass-123';
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -90,7 +97,7 @@ const HOUR = 3600000;
 // ---------------------------------------------------------------- server lifecycle
 let server;
 test.before(async () => {
-  server = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(PORT), PMS_DB_FILE: DB, TZ: 'UTC', PMS_IG_SYNC: 'off', PMS_IG_TOKENS_FILE: path.join(TMP, 'ig-tokens.json') }, stdio: ['ignore', 'pipe', 'pipe'] });
+  server = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(PORT), PMS_DB_FILE: DB, TZ: 'UTC', PMS_IG_SYNC: 'off', PMS_ORDERS_RETRY_MS: '1', PMS_ORDERS_URL: `http://127.0.0.1:${PORT + 1000}/api/summary`, PMS_IG_TOKENS_FILE: path.join(TMP, 'ig-tokens.json') }, stdio: ['ignore', 'pipe', 'pipe'] });
   server.stderrText = '';
   server.stderr.on('data', (d) => { server.stderrText += d; });
   await new Promise((resolve, reject) => {
@@ -787,13 +794,19 @@ test('Content Sheet Save: one button saves every changed row; a refused row save
   for (const p of ['/content-sheet?page=farma', '/content-sheet?view=calendar']) {
     assert.match((await admin.get(p)).text, /href="\/content-sheet\?view=board">TV Board/, p);
   }
-  assert.match((await admin.get('/content-sheet?page=farma&month=2026-12')).text, /view=board&amp;month=2026-12">TV Board/);
-  assert.match((await admin.get('/content-sheet?view=board&month=2026-12')).text, new RegExp('<a href="/content-sheet\\?view=board">Today</a>'));
+  assert.match((await admin.get('/content-sheet?page=farma&month=2099-01')).text, /view=board&amp;month=2099-01">TV Board/); // a month that is never the current one
+  assert.match((await admin.get('/content-sheet?view=board&month=2099-01')).text, new RegExp('<a href="/content-sheet\\?view=board">Today</a>'));
   // TV board: the followers slide lists all four pages, with no number for a page that is not connected.
   const slide = (await admin.get('/content-sheet?view=board')).text.split('data-tv-ig')[1];
   assert.equal(slide.match(/sm-tv-ig-card/g).length, 4);
   assert.equal(slide.match(/href="#lg-ig"\/><\/svg><span>Instagram<\/span>/g).length, 4, 'every card names Instagram with its logo');
   assert.equal(slide.match(/href="#lg-yt"\/><\/svg><span>YouTube<\/span>.*?<strong>—<\/strong><p>YouTube not connected<\/p>/g).length, 4, 'no YouTube key in the tests');
+  // TV board: calendar 15s, followers 15s, orders 30s. The dashboard's placeholder numbers never reach the TV.
+  assert.match(slide, /data-tv-secs="30" data-tv-orders/);
+  assert.equal((await admin.get('/content-sheet/orders.json')).status, 503, 'placeholder numbers are refused');
+  await new Promise((r) => setTimeout(r, 20)); // past the (shortened) wait after a failure
+  const orders = await admin.get('/content-sheet/orders.json');
+  assert.deepEqual(JSON.parse(orders.text), { total: 64, active: 56, cancelled: 5, unfulfilled: 12, instagram: 2 });
   // Settings: the YouTube key form is there for an admin, and a malformed key is refused without being saved.
   assert.match((await admin.get('/social-media/settings')).text, /action="\/social-media\/youtube\/connect"/);
   assert.equal((await admin.post('/social-media/youtube/connect', { _csrf: admin.token, key: 'short' })).location, '/social-media/settings#youtube');
@@ -825,7 +838,7 @@ test('Content Sheet Save: one button saves every changed row; a refused row save
   const onePage = (await admin.get('/content-sheet?view=board&month=2026-12&person=' + U.admin.id + '&page=stencil')).text;
   assert.match(onePage, /Stencil one/);
   assert.doesNotMatch(onePage, /Farma only/);
-  assert.match(onePage, /sm-tv-page active" href="\/content-sheet\?view=board&amp;month=2026-12&amp;person=\d+&amp;page=stencil"/);
+  assert.match(onePage, /sm-tv-page active" href="\/content-sheet\?view=board(&amp;month=2026-12)?&amp;person=\d+&amp;page=stencil"/); // no month in the link while 2026-12 is the current month
   assert.match(onePage, /month=2027-01&amp;person=\d+&amp;page=stencil/, 'next month keeps the choice');
   assert.match(onePage, /view=calendar&month=2026-12&amp;page=stencil" title="Leave the TV board"/, 'Exit keeps the page');
   assert.doesNotMatch(onePage, /No posts for this choice/);

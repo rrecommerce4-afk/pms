@@ -162,22 +162,38 @@
     }, 60);
   }
 
-  // TV board: 45 seconds of the board, then 15 seconds of the followers slide (each slide in turn, if more are added), repeating.
-  // A click on a slide goes back to the board.
+  // TV board: 15 seconds of the board (calendar), then each slide in turn for its data-tv-secs
+  // (followers 15, orders 30), repeating. A click on a slide goes back to the board.
   var tvSlides = document.querySelectorAll('[data-tv-slide]');
   var tvMain = document.querySelector('.sm-tv-main');
   if (tvSlides.length && tvMain) {
-    var tvTurn = 0;
+    var tvSeq = [null].concat(Array.prototype.slice.call(tvSlides)); // null = the board
+    var tvAt = 0;
+    var tvOrders = document.querySelector('[data-tv-orders]');
+    var tvOrdersOk = false; // the orders slide is skipped until its numbers have arrived
+    var tvLoadOrders = function () {
+      if (!tvOrders) return;
+      fetch('/content-sheet/orders.json').then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function (o) {
+        tvOrders.querySelectorAll('[data-o]').forEach(function (el) {
+          var n = o[el.getAttribute('data-o')];
+          el.textContent = typeof n === 'number' ? n.toLocaleString('en-IN') : '—';
+        });
+        tvOrdersOk = true;
+      }).catch(function () { tvOrdersOk = false; });
+    };
     var tvShow = function (slide) { // no slide = the board
       tvSlides.forEach(function (s) { s.hidden = s !== slide; });
       tvMain.hidden = !!slide;
     };
-    var tvStep = function (slide) {
+    var tvStep = function () {
+      var slide = tvSeq[tvAt++ % tvSeq.length];
+      if (slide === tvOrders && !tvOrdersOk) slide = tvSeq[tvAt++ % tvSeq.length];
+      if (!slide) tvLoadOrders(); // fresh numbers once per round, ready before the orders slide comes up
       tvShow(slide);
-      setTimeout(function () { tvStep(slide ? null : tvSlides[tvTurn++ % tvSlides.length]); }, slide ? 15000 : 45000);
+      setTimeout(tvStep, (slide ? Number(slide.getAttribute('data-tv-secs')) || 15 : 15) * 1000);
     };
     tvSlides.forEach(function (s) { s.addEventListener('click', function () { tvShow(null); }); });
-    setTimeout(function () { tvStep(tvSlides[tvTurn++ % tvSlides.length]); }, 45000);
+    tvStep();
   }
 
   // Live clock on the TV board.

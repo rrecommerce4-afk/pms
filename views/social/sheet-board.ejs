@@ -93,8 +93,8 @@
       <symbol id="lg-ig" viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="6" fill="url(#lg-ig-fill)"/><rect x="5.3" y="5.3" width="13.4" height="13.4" rx="4" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16.3" cy="7.7" r="1.1" fill="#fff"/></symbol>
       <symbol id="lg-yt" viewBox="0 0 34 24"><rect width="34" height="24" rx="6.5" fill="#FF0000"/><path d="M13.6 6.9v10.2l8.8-5.1z" fill="#fff"/></symbol>
   </svg>
-  <%# Followers slide: studio.js shows the board for 45 seconds, then this for 15, and repeats. %>
-  <section class="sm-tv-ig" data-tv-slide data-tv-ig hidden aria-label="Instagram followers and YouTube subscribers">
+  <%# studio.js shows the board for 15 seconds, then each slide for its data-tv-secs, and repeats. %>
+  <section class="sm-tv-ig" data-tv-slide data-tv-secs="15" data-tv-ig hidden aria-label="Instagram followers and YouTube subscribers">
     <h2>Our Social Media</h2>
     <div class="sm-tv-ig-grid">
       <%# One tile per platform: logo and name first, the account's own picture on the right (left out when
@@ -115,6 +115,17 @@
           <%- tile({ key: 'yt', name: 'YouTube', unit: 'subscribers', on: !!y, count: y && y.current, picture: y && y.picture, asOf: y && y.asOf }) %>
         </div>
       <% }) %>
+    </div>
+  </section>
+  <%# Orders slide: studio.js fills the numbers from /content-sheet/orders.json, and skips the slide when there are none. %>
+  <section class="sm-tv-ig sm-tv-orders" data-tv-slide data-tv-secs="30" data-tv-orders hidden aria-label="Orders today">
+    <h2>Orders Today</h2>
+    <div class="sm-tv-orders-total"><strong data-o="total">—</strong><p>orders placed today</p></div>
+    <div class="sm-tv-ig-grid">
+      <div class="sm-tv-ig-stat" style="--oc:var(--success)"><strong data-o="active">—</strong><p>Active today</p></div>
+      <div class="sm-tv-ig-stat" style="--oc:var(--danger)"><strong data-o="cancelled">—</strong><p>Cancelled today</p></div>
+      <div class="sm-tv-ig-stat" style="--oc:#D62976"><strong data-o="instagram">—</strong><p>From Instagram today</p></div>
+      <div class="sm-tv-ig-stat" style="--oc:var(--warning)"><strong data-o="unfulfilled">—</strong><p>Waiting to ship (all days)</p></div>
     </div>
   </section>
 </div>
