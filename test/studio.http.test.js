@@ -33,11 +33,15 @@ const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const sourceText = fs.existsSync(SOURCE) ? fs.readFileSync(SOURCE, 'utf8') : '';
 const sourceHash = sha(sourceText);
 const seed = sourceText.trim() ? JSON.parse(sourceText) : { users: [], tasks: [], nextId: { users: 1, tasks: 1, todos: 1 } };
+// Streak leave requests and dismissed "streak broken" screens of the real installation stay out of the tests.
+delete seed.streakRequests;
+delete seed.streakSeen;
 // The tests start every page as "not connected to Instagram", whatever the real db.json has.
 if (seed.socialStudio) {
   // Most tests exercise team access, so the Studio is open to the team here (tested separately).
   if (seed.socialStudio.settings) seed.socialStudio.settings.teamAccess = true;
   delete seed.socialStudio.instagram;
+  delete seed.socialStudio.posts; // ...and with no posts read yet, even once the real app has synced some
   // ...and with no reels, schedules or schedule history of the real installation.
   seed.socialStudio.reels = [];
   seed.socialStudio.nextReelId = 1;
@@ -136,8 +140,8 @@ test('existing login, logout and role dashboards still work', async () => {
   assert.equal(bad.status, 200);
   assert.match(bad.text, /Invalid email or password/);
   const routes = {
-    admin: ['/admin/dashboard', '/admin/tasks', '/admin/my-tasks', '/admin/todos', '/admin/review', '/admin/calendar', '/admin/missed', '/admin/workload', '/admin/reports', '/admin/settings', '/admin/settings?tab=departments'],
-    bansi: ['/employee/dashboard', '/employee/tasks', '/employee/todos', '/employee/calendar', '/employee/submitted', '/employee/completed'],
+    admin: ['/admin/dashboard', '/admin/tasks', '/admin/my-tasks', '/admin/todos', '/admin/review', '/admin/calendar', '/admin/missed', '/admin/workload', '/admin/reports', '/admin/settings', '/admin/settings?tab=departments', '/admin/day', '/admin/preview', '/admin/preview?show=broken', '/admin/preview?show=rejected', '/admin/preview?show=saved', '/admin/dashboard?view=kanban'],
+    bansi: ['/employee/dashboard', '/employee/tasks', '/employee/todos', '/employee/calendar', '/employee/submitted', '/employee/completed', '/employee/tasks?view=kanban', '/employee/dashboard?view=kanban'],
     head: ['/employee/dashboard', '/employee/department'],
     viewer: ['/viewer/dashboard', '/viewer/tracker']
   };
@@ -173,6 +177,135 @@ test('general PMS task workflow, review and to-do list are unaffected', async ()
   await emp.post(`/employee/todos/${todo.id}/toggle`, {});
   assert.equal(readDb().todos.find((t) => t.id === todo.id).done, true);
   assert.equal(readDb().socialStudio.reels.length, 0, 'general tasks never create Studio records');
+});
+
+test('an employee adds, edits and deletes their own tasks; repeats roll over; an admin edit locks the task', async () => {
+  const admin = await as(U.admin);
+  const emp = await as(U.bansi);
+  const byTitle = (title) => readDb().tasks.filter((t) => t.title === title);
+  const tomorrow = new Date(Date.now() + 24 * HOUR).toISOString().slice(0, 10);
+
+  await emp.post('/employee/tasks', { title: 'Own one-time', recurrence: 'none', dueDate: tomorrow, assignedTo: String(U.admin.id) });
+  let own = byTitle('Own one-time')[0];
+  assert.ok(own.isAdditional);
+  assert.equal(own.assignedTo, U.bansi.id, 'always assigned to themselves, whatever the form says');
+  assert.equal(own.dueDate, tomorrow);
+  assert.match((await emp.get('/employee/dashboard')).text, /Own one-time/, 'shows in the Tomorrow column');
+
+  await emp.post(`/employee/tasks/${own.id}/update`, { title: 'Own renamed', dueDate: '2030-01-01' });
+  assert.equal(byTitle('Own renamed').length, 1);
+  assert.equal(byTitle('Own renamed')[0].dueDate, tomorrow, 'only the admin can move a due date');
+  await admin.post(`/admin/tasks/${own.id}/update`, { title: 'Admin version' });
+  await emp.post(`/employee/tasks/${own.id}/update`, { title: 'Sneaky' });
+  await emp.post(`/employee/tasks/${own.id}/delete`, {});
+  own = byTitle('Admin version')[0];
+  assert.ok(own && own.adminEdited, 'after an admin edit the employee can neither edit nor delete');
+
+  // The admin's change sits on the employee's bell until they open the task.
+  assert.match((await emp.get('/employee/dashboard')).text, /class="bell-count">1</);
+  assert.doesNotMatch((await emp.get(`/employee/tasks?task=${own.id}`)).text, /class="bell-count"/);
+  assert.ok(!byTitle('Admin version')[0].adminChangeUnseen);
+
+  // One-click Done straight from To Do, and it shows on the admin's Daily Summary.
+  await emp.post('/employee/tasks', { title: 'Own quick' });
+  const quick = await emp.post(`/employee/tasks/${byTitle('Own quick')[0].id}/complete-direct`, { stay: '1', back: '/employee/dashboard' });
+  assert.equal(quick.location, '/employee/dashboard?cheer=1', 'lands back on the dashboard with the confetti flag');
+  assert.equal(byTitle('Own quick')[0].status, 'completed');
+  assert.match((await emp.get('/employee/dashboard')).text, /1-day streak/);
+  assert.match((await emp.get('/employee/dashboard')).text, /This month[^]*month-tile ok"><b>[1-9]d*<.b><span>Completed on time/, 'the finished task counts in This month');
+  assert.match((await admin.get('/admin/day')).text, /Own quick/);
+
+  await emp.post('/employee/tasks', { title: 'Own weekly', recurrence: 'weekly', weeklyFromDay: '1' });
+  const weekly = byTitle('Own weekly')[0];
+  await emp.post(`/employee/tasks/${weekly.id}/start`, {});
+  await emp.post(`/employee/tasks/${weekly.id}/complete-direct`, {});
+  const next = byTitle('Own weekly').find((t) => t.id !== weekly.id);
+  assert.equal(byTitle('Own weekly')[0].status, 'completed');
+  assert.ok(next && next.status === 'todo' && next.isAdditional && next.dueDate > weekly.dueDate, 'next week lined up, still their own');
+
+  // A task over several days: on today's list with a progress slider; the daily update reaches the admin.
+  const today = new Date().toISOString().slice(0, 10);
+  const plus2 = new Date(Date.now() + 2 * 24 * HOUR).toISOString().slice(0, 10);
+  await emp.post('/employee/tasks', { title: 'Own three-day', recurrence: 'none', dueDate: today, tillDate: plus2 });
+  let multi = byTitle('Own three-day')[0];
+  assert.deepEqual([multi.startDate, multi.dueDate], [today, plus2]);
+  assert.match((await emp.get('/employee/dashboard')).text, /Own three-day[^]*Day 1 of 3[^]*tasks\/\d+\/progress/);
+  await emp.post(`/employee/tasks/${multi.id}/progress`, { pct: '25', note: 'Slides 1 to 8 done' });
+  await emp.post(`/employee/tasks/${multi.id}/progress`, { pct: 'lots', note: 'ignored' });
+  await emp.post(`/employee/tasks/${multi.id}/progress`, { pct: '140', note: 'ignored' });
+  multi = byTitle('Own three-day')[0];
+  assert.deepEqual([multi.progress, multi.status, multi.progressLog.length, multi.progressLog[0].note], [25, 'progress', 1, 'Slides 1 to 8 done']);
+  assert.match((await admin.get('/admin/day')).text, /Own three-day[^]*25%[^]*Slides 1 to 8 done/);
+  const fin = await emp.post(`/employee/tasks/${multi.id}/progress`, { pct: '100', note: 'All done', back: '/employee/dashboard' });
+  assert.equal(fin.location, '/employee/dashboard?cheer=1');
+  assert.equal(byTitle('Own three-day')[0].status, 'completed', '100% finishes an own task');
+  // An admin-assigned task at 100% goes to review instead.
+  await admin.post('/admin/tasks', { title: 'Assigned three-day', assignedTo: String(U.bansi.id), priority: 'medium', recurrence: 'none', startDate: today, dueDate: plus2 });
+  await emp.post(`/employee/tasks/${byTitle('Assigned three-day')[0].id}/progress`, { pct: '100', note: 'Ready' });
+  assert.equal(byTitle('Assigned three-day')[0].status, 'review');
+
+  // Hostile input: an off-site `back` is ignored, and a non-text title is refused, not a crash.
+  const evil = await emp.post('/employee/tasks', { title: 'Own safe', back: 'https://evil.example/' });
+  assert.equal(evil.location, '/employee/tasks');
+  const before = readDb().tasks.length;
+  assert.equal((await emp.post('/employee/tasks', { 'title[]': 'x', 'checklist[a]': 'b' })).status, 302);
+  assert.equal(readDb().tasks.length, before);
+
+  // A Daily task that starts tomorrow can't be completed today.
+  await emp.post('/employee/tasks', { title: 'Own daily later', recurrence: 'daily', dueDate: tomorrow });
+  const later = byTitle('Own daily later')[0];
+  assert.equal(later.startDate, tomorrow);
+  await emp.post(`/employee/tasks/${later.id}/complete-direct`, {});
+  assert.equal(byTitle('Own daily later')[0].status, 'todo');
+
+  await emp.post('/employee/tasks', { title: 'Own temp' });
+  await emp.post(`/employee/tasks/${byTitle('Own temp')[0].id}/delete`, {});
+  assert.equal(byTitle('Own temp').length, 0);
+  const assigned = byTitle('Regression task')[0];
+  await emp.post(`/employee/tasks/${assigned.id}/delete`, {});
+  assert.equal(byTitle('Regression task').length, 1, 'an admin-assigned task cannot be deleted by the employee');
+});
+
+test('a broken streak shows once; a leave request holds it until the admin accepts or rejects', async () => {
+  const admin = await as(U.admin);
+  const emp = await as(U.vishnu);
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const workdayBefore = (d) => { const x = new Date(d); do { x.setUTCDate(x.getUTCDate() - 1); } while (x.getUTCDay() === 0); return x; };
+  const gap = workdayBefore(new Date());   // nothing done here...
+  const prev = workdayBefore(gap);         // ...but a task was done the working day before
+  const db = readDb();
+  db.tasks.push({ id: db.nextId.tasks++, title: 'Streak daily', description: '', assignedTo: U.vishnu.id, assignedById: U.admin.id, assignedByName: 'Test Admin',
+    priority: 'medium', status: 'todo', recurrence: 'daily', startDate: iso(new Date()), dueDate: iso(new Date()), completedDates: [iso(prev)],
+    checklist: [], files: [], comments: [], blocked: false, blockedReason: '', isMilestone: false, createdAt: new Date().toISOString(), completedAt: null });
+  fs.writeFileSync(DB, JSON.stringify(db, null, 2));
+  const dash = async () => (await emp.get('/employee/dashboard')).text;
+
+  assert.match(await dash(), /Streak broken![^]*1-day streak/);
+  // Asking for leave on that day holds the streak while the admin decides.
+  await emp.post('/employee/streak/leave', { date: iso(gap), reason: 'Sick' });
+  await emp.post('/employee/streak/leave', { date: iso(gap), reason: 'Again' }); // one request per day
+  assert.equal(readDb().streakRequests.filter((r) => r.userId === U.vishnu.id).length, 1);
+  assert.doesNotMatch(await dash(), /Streak broken!/);
+  assert.match(await dash(), /Leave request waiting for admin/);
+  assert.match((await admin.get('/admin/day')).text, /Vishnu &middot; leave on[^]*Sick/);
+  assert.equal((await emp.post(`/admin/streak-requests/${readDb().streakRequests.find((r) => r.userId === U.vishnu.id).id}/approve`, {})).status, 403, 'only the admin decides');
+  // Rejected: the streak is broken after all, and the screen says why. Dismissing it is remembered.
+  await admin.post(`/admin/streak-requests/${readDb().streakRequests.find((r) => r.userId === U.vishnu.id).id}/reject`, {});
+  assert.match(await dash(), /Streak broken![^]*Admin rejected your leave request/);
+  await emp.post('/employee/streak/seen', { date: iso(gap) });
+  assert.doesNotMatch(await dash(), /Streak broken!/);
+  // Accepted leave is recorded as approved; junk dates and empty reasons are ignored.
+  const future = iso(new Date(Date.now() + 2 * 24 * HOUR));
+  await emp.post('/employee/streak/leave', { date: future, reason: 'Wedding' });
+  await emp.post('/employee/streak/leave', { date: '2020-01-01', reason: 'too old' });
+  await emp.post('/employee/streak/leave', { date: iso(new Date(Date.now() + 3 * 24 * HOUR)), reason: '   ' });
+  const mine = readDb().streakRequests.filter((r) => r.userId === U.vishnu.id);
+  assert.equal(mine.length, 2);
+  await admin.post(`/admin/streak-requests/${mine[1].id}/approve`, {});
+  assert.equal(readDb().streakRequests.find((r) => r.id === mine[1].id).status, 'approved');
+  // The employee gets the "Streak saved!" screen once.
+  assert.match(await dash(), /Streak saved![^]*Admin approved your leave/);
+  assert.doesNotMatch(await dash(), /Streak saved!/);
 });
 
 test('Studio appears in the sidebar only for users who can open it', async () => {

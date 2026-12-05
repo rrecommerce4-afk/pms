@@ -60,7 +60,8 @@ router.use((req, res, next) => {
   res.locals.navCounts = {
     all: db.tasks.length,
     review: db.tasks.filter((t) => t.status === 'review').length,
-    myTasks: db.tasks.filter((t) => t.assignedTo === req.session.userId).length
+    myTasks: db.tasks.filter((t) => t.assignedTo === req.session.userId).length,
+    leave: (db.streakRequests || []).filter((r) => r.status === 'pending').length
   };
   // Who a task can be assigned to: active team members plus admins (admin names come first).
   res.locals.assignees = db.users
@@ -193,6 +194,48 @@ router.get('/workload', (req, res) => {
   });
 });
 
+// End-of-day view: per employee, what got done today, what is still open or missed,
+// what is planned for tomorrow, plus their streak and last-7-days score.
+router.get('/day', (req, res) => {
+  const { db, today, employees, decorated } = loadCommon();
+  res.render('admin-day', {
+    crumb: 'Daily Summary', heading: 'Daily Summary',
+    rows: T.daySummary(decorated, employees, today, (id) => T.streakOffDays(db, id)),
+    leaveRequests: (db.streakRequests || []).filter((r) => r.status === 'pending').map((r) => Object.assign({}, r, {
+      name: (db.users.find((u) => u.id === r.userId) || {}).name || 'Unknown', dateLabel: formatIsoDate(r.date)
+    })),
+    pageUrl: pageUrl(req), employees,
+    detailTask: openTask(req, db, today),
+    showCreateButton: true
+  });
+});
+
+// Lets the admin see the employee-only game screens (streak broken, task done) with sample data.
+router.get('/preview', (req, res) => {
+  const show = req.query.show;
+  const day = T.isoFromDate(new Date(Date.now() - 86400000));
+  res.render('admin-preview', {
+    crumb: 'Animation Preview', heading: 'Animation Preview', preview: true,
+    streakBroken: show === 'broken' || show === 'rejected'
+      ? { date: day, label: formatIsoDate(day), lost: 5, rejected: show === 'rejected' } : null,
+    streakSaved: show === 'saved' ? { label: formatIsoDate(day), streak: 5 } : null
+  });
+});
+
+// Approve: the leave day doesn't break the employee's streak. Reject: it does.
+router.post('/streak-requests/:id/:action(approve|reject)', (req, res) => {
+  const db = load();
+  const r = (db.streakRequests || []).find((x) => x.id === Number(req.params.id) && x.status === 'pending');
+  if (r) {
+    r.status = req.params.action === 'approve' ? 'approved' : 'rejected';
+    r.decidedAt = new Date().toISOString();
+    const who = (db.users.find((u) => u.id === r.userId) || {}).name || 'someone';
+    logActivity(db, `<b>${T.escapeHtml(req.session.name)}</b> ${r.status} ${T.escapeHtml(who)}'s streak leave for ${formatIsoDate(r.date)}`);
+    save(db);
+  }
+  res.redirect('/admin/day');
+});
+
 router.get('/reports', (req, res) => {
   const { employees, decorated } = loadCommon();
   res.render('admin-reports', {
@@ -281,6 +324,12 @@ router.post('/tasks/:id/update', (req, res) => {
     const assignee = db.users.find((u) => u.id === task.assignedTo);
     logActivity(db, `<b>${T.escapeHtml(req.session.name)}</b> reassigned "${T.escapeHtml(task.title)}" to ${T.escapeHtml(assignee ? assignee.name : 'someone')}`);
   }
+
+  // An admin changing an employee's own task takes it over: the employee can no longer
+  // edit or delete it (see T.ownEditable) and sees a "Changed by admin" badge.
+  if (task.isAdditional && task.assignedById !== req.session.userId) task.adminEdited = true;
+  // Puts the task on the assignee's bell until they open it (cleared in routes/employee.js).
+  if (task.assignedTo !== req.session.userId) task.adminChangeUnseen = true;
 
   save(db);
   res.redirect(T.reopenUrl(body.back, task.id));

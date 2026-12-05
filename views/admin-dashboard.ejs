@@ -1,14 +1,19 @@
 <%- include('partials/header') %>
 <div class="container container-wide">
-  <div class="page-head">
+  <div class="page-head emp-hero">
     <div>
       <div class="eyebrow-date">ADMIN OVERVIEW</div>
       <h1><%= heading %></h1>
       <p>Team ka overview &mdash; kaam kaha atka hai aur kya review ke liye ready hai.</p>
     </div>
+    <div class="hero-pills">
+      <a class="hero-pill" href="/admin/day">☀️ Daily Summary</a>
+      <a class="hero-pill" href="/admin/review">✅ Review &amp; Approval<% if (summary.pendingReview) { %> (<%= summary.pendingReview %>)<% } %></a>
+      <a class="hero-pill" href="/admin/tasks">📋 All Tasks</a>
+    </div>
   </div>
 
-  <div class="summary-row">
+  <div class="summary-row emp-stats">
     <a class="sum-card" href="/admin/tasks">
       <div class="sum-card-top"><span class="sum-label">Total Tasks</span><div class="sum-icon" style="background:var(--info-soft);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--info)" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg></div></div>
       <div class="sum-value"><%= summary.total %></div><div class="sum-sub"><%= summary.employeeCount %> employees</div>
@@ -31,9 +36,10 @@
     </a>
   </div>
 
-  <div class="list-card">
+  <div class="emp-two">
+  <div class="list-card emp-panel">
     <div class="list-card-head section-card-head">
-      <h2>Needs Attention</h2>
+      <h2>🚨 Needs Attention</h2>
       <span class="tag-count"><%= attention.length %></span>
     </div>
     <% if (attention.length) { %>
@@ -61,7 +67,7 @@
     <% } %>
   </div>
 
-  <div class="list-card">
+  <div class="list-card emp-panel">
     <div class="list-card-head section-card-head">
       <h2>🏁 Milestones</h2>
       <span class="tag-count"><%= milestones.length %></span>
@@ -83,9 +89,11 @@
     <% } %>
   </div>
 
-  <div class="list-card">
+  </div>
+
+  <div class="list-card emp-panel">
     <div class="list-card-head section-card-head">
-      <h2>Task Overview</h2>
+      <h2>📋 Task Overview</h2>
       <%- include('partials/view-toggle', { basePath: '/admin/dashboard' }) %>
     </div>
     <% if (filters.view === 'kanban') { %>
@@ -96,9 +104,9 @@
   </div>
 
   <div class="split-row">
-    <div class="section-card col-main" style="padding:0;">
+    <div class="section-card col-main emp-panel" style="padding:0;">
       <div class="list-card-head section-card-head">
-        <h2>Team Workload</h2>
+        <h2>👥 Team Workload</h2>
         <a class="link-more" href="/admin/workload">Full report &rarr;</a>
       </div>
       <div class="workload-list">
@@ -116,8 +124,8 @@
         <% } %>
       </div>
     </div>
-    <div class="section-card col-side" style="padding:0;">
-      <div class="list-card-head section-card-head"><h2>Recent Activity</h2></div>
+    <div class="section-card col-side emp-panel" style="padding:0;">
+      <div class="list-card-head section-card-head"><h2>🕒 Recent Activity</h2></div>
       <% if (activity.length) { %>
         <% activity.forEach(function (a) { %>
           <div class="activity-row"><div class="act-dot"></div><div><div class="act-text"><%- a.text %></div><div class="act-time"><%= a.time %></div></div></div>

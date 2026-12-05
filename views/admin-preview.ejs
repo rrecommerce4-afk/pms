@@ -1,0 +1,23 @@
+<%- include('partials/header') %>
+<div class="container container-wide">
+  <div class="page-head">
+    <div>
+      <div class="eyebrow-date">ADMIN OVERVIEW</div>
+      <h1><%= heading %></h1>
+      <p>Employee ko jo full-screen animations dikhte hain, woh yahan dekh sakte hain. Yeh sirf preview hai &mdash; kuch save nahi hota.</p>
+    </div>
+  </div>
+  <div class="list-card">
+    <div class="list-card-head section-card-head"><h2>Play an animation</h2></div>
+    <div class="game-actions" style="justify-content:flex-start;margin:0;padding:0 24px 22px;">
+      <a class="btn" href="/admin/preview?show=broken">😭 Streak broken</a>
+      <a class="btn outline" href="/admin/preview?show=rejected">💔 Streak broken (leave rejected)</a>
+      <a class="btn outline" href="/admin/preview?show=saved">🛡️ Leave approved</a>
+      <button type="button" class="btn outline" data-cheer-now>🎉 Task done</button>
+      <button type="button" class="btn outline" data-sound-toggle></button>
+    </div>
+  </div>
+</div>
+<%- include('partials/streak-broken') %>
+<%- include('partials/streak-saved') %>
+<%- include('partials/footer') %>

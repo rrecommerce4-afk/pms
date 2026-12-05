@@ -1,0 +1,21 @@
+<%# Full-screen "Streak saved!" moment, shown once after the admin accepts a leave request.
+    Needs `streakSaved` = { label: the leave day(s), streak: current streak }. %>
+<% if (typeof streakSaved !== 'undefined' && streakSaved) { %>
+  <div class="game-overlay" id="streakSavedOverlay" data-confetti role="dialog" aria-modal="true" aria-labelledby="ssTitle">
+    <div class="game-card cheer">
+      <div class="game-emoji" aria-hidden="true"><span class="shield">🛡️</span><span class="crack">🔥</span></div>
+      <h2 id="ssTitle">Streak saved!</h2>
+      <p>Admin approved your leave for <b><%= streakSaved.label %></b>.</p>
+      <p><%= streakSaved.streak ? 'Your ' + streakSaved.streak + '-day streak continues 🔥' : 'That day will not break your streak.' %></p>
+      <div class="game-actions"><button type="button" class="btn" id="ssCloseBtn">Keep going 💪</button></div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var o = document.getElementById('streakSavedOverlay');
+      var b = document.getElementById('ssCloseBtn');
+      b.addEventListener('click', function () { o.remove(); });
+      b.focus();
+    })();
+  </script>
+<% } %>

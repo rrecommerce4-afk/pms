@@ -1,0 +1,46 @@
+<%# Full-screen "Streak broken" moment. Needs `streakBroken` = { date, label, lost, rejected }.
+    With `preview` set (admin's Preview page) the buttons only close it — nothing is saved. %>
+<% if (typeof streakBroken !== 'undefined' && streakBroken) { %>
+<% var sbPreview = typeof preview !== 'undefined' && preview; %>
+  <div class="game-overlay" id="streakBrokenOverlay" role="dialog" aria-modal="true" aria-labelledby="sbTitle">
+    <div class="game-card broken">
+      <div class="game-emoji" aria-hidden="true">
+        <span class="sob">😭</span><span class="crack">💔</span>
+        <span class="tear t1">💧</span><span class="tear t2">💧</span>
+      </div>
+      <h2 id="sbTitle">Streak broken!</h2>
+      <p>You lost your <b><%= streakBroken.lost %>-day streak</b> 🔥. No task was completed on <%= streakBroken.label %>.</p>
+      <% if (streakBroken.rejected) { %><p class="game-note">Admin rejected your leave request for this day.</p><% } %>
+      <div class="game-actions">
+        <% if (!streakBroken.rejected) { %><button type="button" class="btn outline" id="sbLeaveBtn">I was on leave</button><% } %>
+        <% if (sbPreview) { %>
+          <a class="btn" href="/admin/preview" id="sbRestartBtn">Start again 💪</a>
+        <% } else { %>
+          <form method="POST" action="/employee/streak/seen">
+            <input type="hidden" name="date" value="<%= streakBroken.date %>">
+            <button class="btn" type="submit" id="sbRestartBtn">Start again 💪</button>
+          </form>
+        <% } %>
+      </div>
+      <% if (!streakBroken.rejected) { %>
+        <form method="POST" action="/employee/streak/leave" id="sbLeaveForm" class="game-leave-form" hidden <%- sbPreview ? 'onsubmit="return false"' : '' %>>
+          <input type="hidden" name="date" value="<%= streakBroken.date %>">
+          <label for="sbReason">Why were you away on <%= streakBroken.label %>?</label>
+          <textarea name="reason" id="sbReason" rows="2" maxlength="200" required></textarea>
+          <button class="btn block" type="submit">Ask admin to keep my streak<%= sbPreview ? ' (preview — not sent)' : '' %></button>
+        </form>
+      <% } %>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var sbBtn = document.getElementById('sbLeaveBtn');
+      if (sbBtn) sbBtn.addEventListener('click', function () {
+        document.getElementById('sbLeaveForm').hidden = false;
+        sbBtn.hidden = true;
+        document.getElementById('sbReason').focus();
+      });
+      document.getElementById('sbRestartBtn').focus();
+    })();
+  </script>
+<% } %>

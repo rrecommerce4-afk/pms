@@ -1,25 +1,64 @@
 <div class="modal-backdrop" id="additional-task-modal">
   <div class="modal-box">
     <div class="modal-head">
-      <h3>Additional Task</h3>
-      <button type="button" class="modal-close" id="atModalClose">&times;</button>
+      <h3>Add My Task</h3>
+      <button type="button" class="modal-close" id="atModalClose" aria-label="Close">&times;</button>
     </div>
     <div class="modal-body">
       <form method="POST" action="/employee/tasks">
         <input type="hidden" name="back" value="<%= typeof pageUrl !== 'undefined' ? pageUrl : '/employee/tasks' %>">
         <div class="field">
-          <label>Task Name</label>
-          <input type="text" name="title" placeholder="e.g. Clean up my desktop files" required>
+          <label for="atTitle">Task Name</label>
+          <input type="text" name="title" id="atTitle" placeholder="e.g. Clean up my desktop files" required>
         </div>
         <div class="field">
-          <label>Description <span style="font-weight:400;color:var(--text-faint);text-transform:none;">(optional)</span></label>
-          <textarea name="description" rows="4" placeholder="Kya karna hai..."></textarea>
+          <label>Repeat</label>
+          <div class="pill-group" role="radiogroup" aria-label="Repeat">
+            <input type="radio" name="recurrence" id="atR-none" value="none" checked><label for="atR-none" class="pill r-none">One-time</label>
+            <input type="radio" name="recurrence" id="atR-daily" value="daily"><label for="atR-daily" class="pill r-daily">Daily</label>
+            <input type="radio" name="recurrence" id="atR-weekly" value="weekly"><label for="atR-weekly" class="pill r-weekly">Weekly</label>
+            <input type="radio" name="recurrence" id="atR-monthly" value="monthly"><label for="atR-monthly" class="pill r-monthly">Monthly</label>
+          </div>
+        </div>
+        <div class="field" data-at-for="none daily">
+          <label for="atDate" id="atDateLabel">When</label>
+          <div class="at-date-row">
+            <button type="button" class="btn small outline" data-at-day="0">Today</button>
+            <button type="button" class="btn small outline" data-at-day="1">Tomorrow</button>
+            <input type="date" name="dueDate" id="atDate">
+          </div>
+        </div>
+        <div class="field" data-at-for="none">
+          <label for="atTill">Till <span style="font-weight:400;color:var(--text-faint);text-transform:none;">(optional &mdash; last day, for a task that takes several days)</span></label>
+          <input type="date" name="tillDate" id="atTill">
+        </div>
+        <div class="field" data-at-for="weekly" style="display:none;">
+          <label for="atWeekday">Every</label>
+          <select name="weeklyFromDay" id="atWeekday">
+            <% ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].forEach(function (name, idx) { %>
+              <option value="<%= idx %>" <%= idx === 1 ? 'selected' : '' %>><%= name %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="field" data-at-for="monthly" style="display:none;">
+          <label for="atMonthDay">Day of Month</label>
+          <select name="monthlyDay" id="atMonthDay">
+            <% for (var atMd = 1; atMd <= 31; atMd++) { %><option value="<%= atMd %>"><%= atMd %></option><% } %>
+          </select>
         </div>
         <div class="field">
-          <label>Due Date <span style="font-weight:400;color:var(--text-faint);text-transform:none;">(optional)</span></label>
-          <input type="date" name="dueDate">
+          <label for="atPriority">Priority</label>
+          <select name="priority" id="atPriority">
+            <option value="high">High</option>
+            <option value="medium" selected>Medium</option>
+            <option value="low">Low</option>
+          </select>
         </div>
-        <div style="font-size:12px;color:var(--text-faint);margin-top:-8px;">Yeh apna extra task hai — koi review nahi lagega, aap khud complete mark kar sakte hain.</div>
+        <div class="field">
+          <label for="atDesc">Description <span style="font-weight:400;color:var(--text-faint);text-transform:none;">(optional)</span></label>
+          <textarea name="description" id="atDesc" rows="3" placeholder="Kya karna hai..."></textarea>
+        </div>
+        <div style="font-size:12px;color:var(--text-faint);margin-top:-8px;">Yeh aapka apna task hai — koi review nahi lagega. Admin ise badal sakte hain; uske baad sirf admin edit kar payenge.</div>
         <div class="emp-form-actions" style="margin-top:6px;">
           <button type="button" class="btn outline" id="atModalCancel">Cancel</button>
           <button class="btn" type="submit">Add Task</button>
@@ -32,15 +71,50 @@
 <script>
   (function () {
     var modal = document.getElementById('additional-task-modal');
-    var openBtn = document.getElementById('openAdditionalTaskBtn');
-    var closeBtn = document.getElementById('atModalClose');
-    var cancelBtn = document.getElementById('atModalCancel');
-    if (modal && openBtn) {
-      openBtn.addEventListener('click', function () { modal.classList.add('open'); });
-      closeBtn.addEventListener('click', function () { modal.classList.remove('open'); });
-      cancelBtn.addEventListener('click', function () { modal.classList.remove('open'); });
-      modal.addEventListener('click', function (e) { if (e.target === modal) modal.classList.remove('open'); });
-      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') modal.classList.remove('open'); });
+    if (!modal) return;
+    var dateInput = document.getElementById('atDate');
+    var dateLabel = document.getElementById('atDateLabel');
+
+    // shortcut: "today" is the browser's date, not the server's — fine while everyone is in
+    // the office timezone; pass the server date in if that ever stops being true.
+    function isoDay(offset) {
+      var d = new Date();
+      d.setDate(d.getDate() + offset);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     }
+    function showFor(recurrence) {
+      modal.querySelectorAll('[data-at-for]').forEach(function (el) {
+        el.style.display = el.getAttribute('data-at-for').split(' ').indexOf(recurrence) !== -1 ? '' : 'none';
+      });
+      dateLabel.textContent = recurrence === 'daily' ? 'Starts' : 'When';
+    }
+    function open(dayOffset) {
+      var d = new Date();
+      d.setDate(d.getDate() + (dayOffset || 0));
+      dateInput.value = isoDay(dayOffset || 0);
+      // Weekly / Monthly start on the same day the form was opened for.
+      document.getElementById('atWeekday').value = d.getDay();
+      document.getElementById('atMonthDay').value = d.getDate();
+      modal.classList.add('open');
+      document.getElementById('atTitle').focus();
+    }
+    function close() { modal.classList.remove('open'); }
+
+    modal.querySelectorAll('input[name="recurrence"]').forEach(function (r) {
+      r.addEventListener('change', function () { showFor(r.value); });
+    });
+    modal.querySelectorAll('[data-at-day]').forEach(function (b) {
+      b.addEventListener('click', function () { dateInput.value = isoDay(Number(b.getAttribute('data-at-day'))); });
+    });
+    // The topbar button, plus any "+ Add" button on the page (data-add-task = days from today).
+    var topBtn = document.getElementById('openAdditionalTaskBtn');
+    if (topBtn) topBtn.addEventListener('click', function () { open(0); });
+    document.querySelectorAll('[data-add-task]').forEach(function (b) {
+      b.addEventListener('click', function () { open(Number(b.getAttribute('data-add-task'))); });
+    });
+    document.getElementById('atModalClose').addEventListener('click', close);
+    document.getElementById('atModalCancel').addEventListener('click', close);
+    modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
   })();
 </script>

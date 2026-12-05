@@ -2,6 +2,25 @@
   </div>
 </div>
 <script>
+  // Desktop: the arrow beside the logo folds the menu down to icons; the choice is kept on this device.
+  (function () {
+    var btn = document.getElementById('sidebarCollapse');
+    if (!btn) return;
+    var root = document.documentElement;
+    // Folded links show only an icon, so each one carries its name as a tooltip.
+    document.querySelectorAll('.sidebar .nav-link').forEach(function (a) {
+      a.title = a.textContent.replace(/s+/g, ' ').trim().replace(/ d+$/, '');
+    });
+    function sync() { btn.setAttribute('aria-expanded', String(!root.classList.contains('sb-closed'))); }
+    sync();
+    btn.addEventListener('click', function () {
+      var closed = root.classList.toggle('sb-closed');
+      try { localStorage.setItem('pmsSidebar', closed ? 'closed' : 'open'); } catch (e) {}
+      sync();
+    });
+  })();
+</script>
+<script>
   (function () {
     var sidebar = document.getElementById('sidebar');
     var overlay = document.getElementById('sidebarOverlay');
@@ -24,6 +43,177 @@
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') closeMenu();
+    });
+  })();
+</script>
+<script>
+  // Game moments: confetti, the full-screen streak screens, and their sounds.
+  // Sounds are made in the browser (no audio files): a sad trombone when a streak breaks, a short
+  // win jingle when a task is done, a longer fanfare when leave is approved.
+  // Browsers refuse to play sound until the person has clicked or pressed a key on the page, so
+  // every sound is tied to a click: "Done" celebrates as the button is pressed (then sends the
+  // form), and a screen that appears on page load waits behind "Tap to continue" if sound is blocked.
+  // Any button with data-sound-toggle switches sound off/on; the choice is kept on this device.
+  (function () {
+    var KEY = 'pmsSound';
+    var ctx;
+    // [frequency Hz, start s, length s, slide-to Hz]
+    var tunes = {
+      done: { wave: 'triangle', vol: 0.25, notes: [[523, 0, 0.13], [659, 0.11, 0.13], [784, 0.22, 0.13], [1047, 0.33, 0.4]] },
+      saved: { wave: 'triangle', vol: 0.25, notes: [[523, 0, 0.14], [523, 0.16, 0.14], [659, 0.32, 0.14], [784, 0.48, 0.3], [659, 0.8, 0.14], [784, 0.96, 0.14], [1047, 1.12, 0.6]] },
+      broken: { wave: 'sawtooth', vol: 0.18, notes: [[392, 0, 0.36, 370], [370, 0.42, 0.36, 349], [349, 0.84, 0.36, 330], [330, 1.26, 1.0, 233]] }
+    };
+    function isOn() { try { return localStorage.getItem(KEY) !== 'off'; } catch (e) { return true; } }
+    function audio() {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC || !isOn()) return null;
+      ctx = ctx || new AC();
+      return ctx;
+    }
+    function run(tune) {
+      var t0 = ctx.currentTime + 0.05;
+      tune.notes.forEach(function (n) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        var at = t0 + n[1];
+        osc.type = tune.wave;
+        osc.frequency.setValueAtTime(n[0], at);
+        if (n[3]) osc.frequency.linearRampToValueAtTime(n[3], at + n[2]);
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.linearRampToValueAtTime(tune.vol, at + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + n[2]);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(at);
+        osc.stop(at + n[2] + 0.05);
+      });
+    }
+    // Call from a click/key handler (or once the context is already running).
+    function play(name) {
+      var c = audio();
+      if (c) c.resume().then(function () { run(tunes[name]); });
+    }
+
+    // One short tick, used while a progress slider is dragged.
+    window.pmsTone = function (freq) {
+      var c = audio();
+      if (!c || c.state !== 'running') { if (c) c.resume(); return; }
+      var osc = c.createOscillator();
+      var gain = c.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.12, c.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.09);
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start();
+      osc.stop(c.currentTime + 0.1);
+    };
+
+    var colors = ['#B5622A', '#3F7A56', '#3A5F8A', '#6C4E96', '#B8437E', '#E0A93B'];
+    function addConfetti(overlay) {
+      for (var i = 0; i < 70; i++) {
+        var p = document.createElement('i');
+        p.className = 'confetti';
+        p.style.left = Math.random() * 100 + 'vw';
+        p.style.background = colors[i % colors.length];
+        p.style.animationDuration = (1.6 + Math.random() * 1.6) + 's';
+        p.style.animationDelay = Math.random() * 0.5 + 's';
+        p.style.setProperty('--dx', (Math.random() * 240 - 120) + 'px');
+        p.style.setProperty('--rot', (Math.random() * 900 - 450) + 'deg');
+        overlay.appendChild(p);
+      }
+    }
+
+    // ---- "Task done!" ----
+    function showCheer(text) {
+      var overlay = document.createElement('div');
+      overlay.className = 'game-overlay cheer-overlay';
+      overlay.setAttribute('role', 'status');
+      var card = document.createElement('div');
+      card.className = 'game-card cheer';
+      card.innerHTML = '<div class="game-emoji" aria-hidden="true">🎉</div><h2>Task done!</h2>';
+      var line = document.createElement('p');
+      line.textContent = text || 'Great work — keep going! 🔥';
+      card.appendChild(line);
+      overlay.appendChild(card);
+      addConfetti(overlay);
+      document.body.appendChild(overlay);
+      play('done');
+      overlay.addEventListener('click', function () { overlay.remove(); });
+      setTimeout(function () { overlay.remove(); }, 2800);
+    }
+    // Done / Mark Complete pressed: celebrate now, while the click still allows sound, then send the form.
+    // (A progress form counts only when it is being saved at 100%.)
+    document.querySelectorAll('form[action$="/complete-direct"], form[data-progress]').forEach(function (form) {
+      form.addEventListener('submit', function (e) {
+        var range = form.querySelector('input[type=range]');
+        if (range && Number(range.value) !== 100) return;
+        e.preventDefault();
+        try { sessionStorage.setItem('pmsCheered', '1'); } catch (err) {}
+        showCheer();
+        setTimeout(function () { form.submit(); }, 1500);
+      });
+    });
+    document.querySelectorAll('[data-cheer-now]').forEach(function (b) {
+      b.addEventListener('click', function () { showCheer(); });
+    });
+    // The server sends the browser back with ?cheer=1 after a completion. If the celebration
+    // already ran at the click, only tidy the address; otherwise (JavaScript was slow, old tab) run it.
+    var params = new URLSearchParams(location.search);
+    if (params.has('cheer')) {
+      params.delete('cheer');
+      var qs = params.toString();
+      history.replaceState(null, '', location.pathname + (qs ? '?' + qs : ''));
+      var already = false;
+      try { already = !!sessionStorage.getItem('pmsCheered'); sessionStorage.removeItem('pmsCheered'); } catch (err) {}
+      if (!already) {
+        var chip = document.getElementById('streakChip');
+        showCheer(chip ? chip.textContent.trim() : '');
+      }
+    }
+
+    // ---- Screens that are on the page when it loads: streak broken / leave approved ----
+    var screen = document.getElementById('streakBrokenOverlay') || document.getElementById('streakSavedOverlay');
+    if (screen) {
+      var tune = screen.id === 'streakBrokenOverlay' ? 'broken' : 'saved';
+      var revealed = false;
+      var tap = null;
+      var reveal = function () {
+        if (revealed) return;
+        revealed = true;
+        if (tap) tap.remove();
+        screen.classList.remove('locked'); // the card appears and its animations start now
+        if (screen.hasAttribute('data-confetti')) addConfetti(screen);
+        play(tune);
+        var btn = document.getElementById('sbRestartBtn') || document.getElementById('ssCloseBtn');
+        if (btn) btn.focus();
+      };
+      var c = audio();
+      if (!c || c.state === 'running') reveal();
+      else {
+        // Sound is blocked until a click: hold the screen behind one tap so sound and animation start together.
+        screen.classList.add('locked');
+        tap = document.createElement('button');
+        tap.type = 'button';
+        tap.className = 'game-tap';
+        tap.textContent = '👆 Tap to continue';
+        tap.addEventListener('click', reveal);
+        screen.appendChild(tap);
+        tap.focus();
+        // Some browsers allow sound after a moment without a click: then skip the tap.
+        c.resume().then(function () { reveal(); });
+      }
+    }
+
+    document.querySelectorAll('[data-sound-toggle]').forEach(function (b) {
+      function label() { b.textContent = isOn() ? '🔊 Sound on' : '🔇 Sound off'; b.setAttribute('aria-pressed', String(isOn())); }
+      label();
+      b.addEventListener('click', function () {
+        try { localStorage.setItem(KEY, isOn() ? 'off' : 'on'); } catch (e) {}
+        label();
+        play('done');
+      });
     });
   })();
 </script>

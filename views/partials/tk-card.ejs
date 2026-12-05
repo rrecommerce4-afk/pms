@@ -1,0 +1,31 @@
+<%# One task card. Needs: t (decorated task), pile ('pending' | 'planned' | 'review' | 'done'), pageUrl. %>
+<% var late = t.overdue && t.status !== 'review' && t.status !== 'completed'; %>
+<article class="tk-card r-<%= t.recurrence || 'none' %><%= pile === 'done' ? ' is-done' : '' %><%= late ? ' is-overdue' : '' %>">
+  <div class="tk-top">
+    <a class="tk-title" href="<%= taskUrl(pageUrl, t.id) %>"><%= t.title %></a>
+    <% if (pile === 'done') { %><span class="tk-tick" aria-hidden="true">✓</span><% } %>
+  </div>
+  <div class="tk-id"><span class="tk-type"><%= t.recurText || 'One-time' %></span> TSK-<%= t.id %><% if (t.multiDay && pile === 'pending' && !t.overdue) { %> &middot; Day <%= t.dayNo %> of <%= t.dayTotal %><% } %></div>
+  <div class="tk-badges">
+    <span class="status-pill <%= t.statusPill %>"><%= t.statusLabel %></span>
+    <span class="badge p-<%= t.priority %>"><%= t.priorityText %></span>
+    <% if (late) { %><span class="attn-badge overdue"><%= t.overdueDaysCount %> day<%= t.overdueDaysCount > 1 ? 's' : '' %> late</span><% } %>
+    <% if (t.adminEdited) { %><span class="attn-badge review">Changed by admin</span><% } %>
+  </div>
+  <% if (t.progress && pile === 'pending') { %>
+    <div class="tk-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= t.progress %>" aria-label="Progress"><span style="width:<%= t.progress %>%;"></span></div>
+    <div class="tk-prog-text"><%= t.progress %>% done</div>
+  <% } %>
+  <div class="tk-foot">
+    <span class="tk-due">📅 <%= pile === 'planned' && t.multiDay ? 'Starts ' + t.startLabel : t.dueLabel %></span>
+    <% if (pile === 'pending' && t.reviewFree && !t.multiDay && (t.status === 'todo' || t.status === 'progress')) { %>
+      <form method="POST" action="/employee/tasks/<%= t.id %>/complete-direct">
+        <input type="hidden" name="back" value="<%= pageUrl %>">
+        <input type="hidden" name="stay" value="1">
+        <button class="btn small tk-done" type="submit" aria-label="Mark &quot;<%= t.title %>&quot; done">✓ Done</button>
+      </form>
+    <% } else { %>
+      <a class="btn small outline" href="<%= taskUrl(pageUrl, t.id) %>"><%= pile === 'done' || pile === 'review' ? 'View' : 'Open' %></a>
+    <% } %>
+  </div>
+</article>

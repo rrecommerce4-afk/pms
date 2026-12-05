@@ -34,6 +34,13 @@ app.locals.taskUrl = (base, id) => base + (base.includes('?') ? '&' : '?') + 'ta
 app.locals.studioNav = STUDIO_NAV;
 
 app.use(express.urlencoded({ extended: true }));
+// `back` is where a form redirects after saving. Only a path on this site is allowed, so a
+// crafted form can't bounce a logged-in user to another website.
+app.use((req, res, next) => {
+  const back = req.body && req.body.back;
+  if (back !== undefined && (typeof back !== 'string' || !/^\/(?![/\\])/.test(back))) delete req.body.back;
+  next();
+});
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use(
@@ -41,7 +48,8 @@ app.use(
     secret: 'pms-secret-key-change-me',
     resave: false,
     saveUninitialized: false,
-    cookie: { maxAge: 1000 * 60 * 60 * 12 } // 12 hours
+    // sameSite: another website can't submit our forms using a logged-in user's session.
+    cookie: { maxAge: 1000 * 60 * 60 * 12, sameSite: 'lax' } // 12 hours
   })
 );
 

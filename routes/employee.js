@@ -1,11 +1,12 @@
 const express = require('express');
 const { load, save, todayStr, logActivity } = require('../db');
 const { requireEmployee, requireEmployeeOrAdmin } = require('../middleware/auth');
-const { greetingWord, firstName } = require('../utils');
+const { greetingWord, firstName, addDays, formatIsoDate } = require('../utils');
 const T = require('../lib/tasks');
 const { registerTodoRoutes } = require('../lib/todos');
 
 const router = express.Router();
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 // Pages are employee-only; the POST task actions also accept admins (for their own assigned tasks —
 // myTask() still only lets a user act on tasks assigned to them).
 router.use((req, res, next) => (req.method === 'GET' ? requireEmployee : requireEmployeeOrAdmin)(req, res, next));
@@ -44,14 +45,6 @@ function myTask(db, id, userId) {
   return t && t.assignedTo === userId ? t : null;
 }
 
-// Only tasks that fall on today's date and still need work: Daily tasks, plus anything due today.
-// A Monthly/Weekly task due later (e.g. on the 30th) stays out until its own due date.
-function todaysFocus(decorated, today) {
-  return decorated.filter((t) =>
-    ['todo', 'progress', 'changes'].indexOf(t.status) !== -1 &&
-    (t.recurrence === 'daily' || t.dueDate === today));
-}
-
 // The logged-in user if they're a department head (an employee flagged isDeptHead), else null.
 function currentHead(db, req) {
   const me = db.users.find((u) => u.id === req.session.userId);
@@ -60,7 +53,13 @@ function currentHead(db, req) {
 
 router.use((req, res, next) => {
   const db = load();
-  res.locals.navCounts = { myTasks: db.tasks.filter((t) => t.assignedTo === req.session.userId).length };
+  const mine = db.tasks.filter((t) => t.assignedTo === req.session.userId);
+  // Opening a task marks the admin's change to it as seen, which takes it off the bell.
+  const opened = req.method === 'GET' && req.query.task &&
+    mine.find((t) => t.id === Number(req.query.task) && t.adminChangeUnseen);
+  if (opened) { delete opened.adminChangeUnseen; save(db); }
+  res.locals.taskAlerts = mine.filter((t) => t.adminChangeUnseen).map((t) => ({ id: t.id, title: t.title }));
+  res.locals.navCounts = { myTasks: mine.length };
   const head = currentHead(db, req);
   res.locals.isDeptHead = !!head;
   if (head) {
@@ -75,6 +74,13 @@ router.get('/dashboard', (req, res) => {
   const q = (req.query.q || '').trim();
   const filters = { q, view: req.query.view === 'kanban' ? 'kanban' : 'list' };
   const taskListTasks = T.filterTasks(decorated, { q }, today);
+  const uid = req.session.userId;
+  const offDays = T.streakOffDays(db, uid);
+  const brk = T.streakBreak(decorated, today, offDays);
+  const myRequests = (db.streakRequests || []).filter((r) => r.userId === uid);
+  // Leave the admin has accepted since the last visit: celebrate it once, then remember it was shown.
+  const justApproved = myRequests.filter((r) => r.status === 'approved' && !r.seen);
+  if (justApproved.length) { justApproved.forEach((r) => { r.seen = true; }); save(db); }
 
   res.render('employee-dashboard', {
     crumb: 'Dashboard',
@@ -82,7 +88,22 @@ router.get('/dashboard', (req, res) => {
     filters, pageUrl: pageUrl(req),
     summary: T.employeeSummaryCards(decorated),
     milestones: T.milestoneTasks(decorated),
-    focus: todaysFocus(decorated, today),
+    focus: T.todaysFocus(decorated, today),
+    tomorrowTasks: T.tomorrowsTasks(decorated, today),
+    doneToday: T.doneToday(decorated, today).length,
+    stats: T.streakStats(decorated, today, offDays),
+    // Full-screen "streak broken" moment, shown once per break (until dismissed or leave is asked for).
+    streakBroken: brk && (db.streakSeen || {})[uid] !== brk.date
+      ? Object.assign({ label: formatIsoDate(brk.date), rejected: myRequests.some((r) => r.date === brk.date && r.status === 'rejected') }, brk)
+      : null,
+    streakSaved: justApproved.length
+      ? { label: justApproved.map((r) => formatIsoDate(r.date)).join(', '), streak: T.streakStats(decorated, today, offDays).streak }
+      : null,
+    leavePending: myRequests.filter((r) => r.status === 'pending').length,
+    me: { photo: (db.users.find((u) => u.id === uid) || {}).photo || '', initials: T.initials(req.session.name) },
+    month: T.monthStats(decorated, today, db.holidays),
+    todayIso: today,
+    showAddTaskButton: true,
     groups: T.groupByRecurrence(taskListTasks),
     taskListTasks,
     reviewUpdates: decorated.filter((t) => t.status === 'changes' || t.status === 'completed').slice(0, 4),
@@ -99,7 +120,7 @@ router.get('/tasks', (req, res) => {
 
   res.render('employee-tasks', {
     crumb: 'My Tasks', heading: 'My Tasks',
-    filters, pageUrl: pageUrl(req), filtered,
+    filters, pageUrl: pageUrl(req), filtered, todayIso: today,
     groups: T.groupByRecurrence(filtered),
     detailTask: openTask(req, db, today),
     showSearch: true, searchPlaceholder: 'Search my tasks...',
@@ -188,42 +209,85 @@ router.post('/department/tasks', (req, res) => {
   res.redirect('/employee/department?task=' + newTask.id);
 });
 
-// ---- Additional task: an employee (or admin, for their own list) adding their own
-// extra task. Always assigned to themselves, no recurrence, and no review needed —
-// see isReviewFreeRecurring(), which treats isAdditional the same as Daily. ----
+// ---- Own task: an employee (or admin, for their own list) adding their own task —
+// one-time, daily, weekly or monthly, for today, tomorrow or any date. Always assigned to
+// themselves and no review needed — see isReviewFreeRecurring(), which treats isAdditional
+// the same as Daily. The admin can still change it afterwards (which locks it, see ownEditable). ----
+
 
 router.post('/tasks', (req, res) => {
   const db = load();
   const today = todayStr();
-  const title = (req.body.title || '').trim();
-  if (!title) return res.redirect(req.body.back || '/employee/tasks');
+  const back = req.body.back || '/employee/tasks';
+  // The form has one date: the day a One-time task is for, or the day a Daily one starts.
+  // Weekly/Monthly ignore it — buildTaskFromForm works their dates out from the chosen day.
+  const date = ISO_DATE.test(req.body.dueDate || '') ? req.body.dueDate : today;
+  // A One-time task may run over several days: "Till" is its last day (later than the start).
+  const till = req.body.recurrence !== 'daily' && ISO_DATE.test(req.body.tillDate || '') && req.body.tillDate > date ? req.body.tillDate : date;
+  const built = T.buildTaskFromForm(
+    Object.assign({}, req.body, { assignedTo: req.session.userId, startDate: date, dueDate: till, isMilestone: '' }),
+    { id: req.session.userId, name: req.session.name }, today);
+  if (!built) return res.redirect(back);
 
-  const newTask = {
-    id: db.nextId.tasks++,
-    title,
-    description: (req.body.description || '').trim(),
-    assignedTo: req.session.userId,
-    assignedById: req.session.userId,
-    assignedByName: req.session.name,
-    priority: 'medium',
-    status: 'todo',
-    recurrence: 'none',
-    isAdditional: true,
-    startDate: today,
-    dueDate: req.body.dueDate || today,
-    checklist: [],
-    files: [],
-    comments: [],
-    blocked: false,
-    blockedReason: '',
-    isMilestone: false,
-    createdAt: new Date().toISOString(),
-    completedAt: null
-  };
+  const newTask = Object.assign({ id: db.nextId.tasks++, isAdditional: true }, built);
   db.tasks.push(newTask);
-  logActivity(db, `<b>${T.escapeHtml(req.session.name)}</b> added their own additional task "${T.escapeHtml(newTask.title)}"`);
+  logActivity(db, `<b>${T.escapeHtml(req.session.name)}</b> added their own ${T.recurLabel(newTask.recurrence) || 'one-time'} task "${T.escapeHtml(newTask.title)}"`);
   save(db);
+  res.redirect(back);
+});
+
+router.post('/tasks/:id/update', (req, res) => {
+  const db = load();
+  const task = myTask(db, req.params.id, req.session.userId);
+  if (task && T.ownEditable(task, req.session.userId)) {
+    const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
+    if (title) task.title = title;
+    if (typeof req.body.description === 'string') task.description = req.body.description.trim();
+    save(db);
+  }
+  res.redirect(T.reopenUrl(req.body.back, req.params.id));
+});
+
+router.post('/tasks/:id/delete', (req, res) => {
+  const db = load();
+  const task = myTask(db, req.params.id, req.session.userId);
+  if (task && T.ownEditable(task, req.session.userId)) {
+    logActivity(db, `<b>${T.escapeHtml(req.session.name)}</b> deleted their own task "${T.escapeHtml(task.title)}"`);
+    db.tasks = db.tasks.filter((t) => t.id !== task.id);
+    save(db);
+  }
   res.redirect(req.body.back || '/employee/tasks');
+});
+
+// ---- Streak: ask the admin to keep it through a leave day, and dismiss the "broken" screen ----
+
+router.post('/streak/leave', (req, res) => {
+  const db = load();
+  const today = todayStr();
+  const uid = req.session.userId;
+  const date = req.body.date;
+  const reason = typeof req.body.reason === 'string' ? req.body.reason.trim().slice(0, 200) : '';
+  db.streakRequests = db.streakRequests || [];
+  // One request per day, and only for a day near today (no rewriting old history).
+  const ok = ISO_DATE.test(date || '') && reason && date >= addDays(today, -14) && date <= addDays(today, 30) &&
+    !db.streakRequests.some((r) => r.userId === uid && r.date === date);
+  if (ok) {
+    db.nextId.streakRequests = (db.nextId.streakRequests || 0) + 1;
+    db.streakRequests.push({ id: db.nextId.streakRequests, userId: uid, date, reason, status: 'pending', createdAt: new Date().toISOString() });
+    logActivity(db, `<b>${T.escapeHtml(req.session.name)}</b> asked to keep their streak for leave on ${formatIsoDate(date)}`);
+    save(db);
+  }
+  res.redirect('/employee/dashboard');
+});
+
+router.post('/streak/seen', (req, res) => {
+  const db = load();
+  if (ISO_DATE.test(req.body.date || '')) {
+    db.streakSeen = db.streakSeen || {};
+    db.streakSeen[req.session.userId] = req.body.date;
+    save(db);
+  }
+  res.redirect('/employee/dashboard');
 });
 
 // ---- Task status actions ----
@@ -250,25 +314,68 @@ router.post('/tasks/:id/submit-review', (req, res) => {
   res.redirect(T.reopenUrl(req.body.back, req.params.id));
 });
 
+// Finishes a review-free task (Daily, or the employee's own) without an admin approval.
+function completeNow(db, task, today) {
+  // Stays marked Completed for the rest of today so it's clear it's done; the daily
+  // catch-up in db.js load() resets it to To Do once the date actually rolls over.
+  task.status = 'completed';
+  task.completedAt = new Date().toISOString();
+  if (task.recurrence === 'daily') {
+    // Remember which day this occurrence was done, so the calendar marks only that
+    // day Completed — the task itself resets to To Do tomorrow.
+    task.completedDates = task.completedDates || [];
+    if (task.completedDates.indexOf(today) === -1) task.completedDates.push(today);
+  } else {
+    // An employee's own Weekly/Monthly task has no admin approval to roll it over,
+    // so finishing it lines up the next occurrence right away (no-op for One-time).
+    T.spawnRecurrence(db, task, today);
+  }
+}
+
+// Daily progress on a task: how far along it is (0-100) and a one-line update the admin can read.
+// One entry per day (saving again the same day replaces it). 100% finishes the task: complete
+// straight away if it needs no review, otherwise it goes to the admin for review.
+router.post('/tasks/:id/progress', (req, res) => {
+  const db = load();
+  const today = todayStr();
+  const task = myTask(db, req.params.id, req.session.userId);
+  const pct = Math.round(Number(req.body.pct));
+  const note = typeof req.body.note === 'string' ? req.body.note.trim().slice(0, 200) : '';
+  let finished = false;
+  if (task && pct >= 0 && pct <= 100 && ['todo', 'progress', 'changes'].indexOf(task.status) !== -1) {
+    task.progress = pct;
+    task.progressLog = (task.progressLog || []).filter((l) => l.date !== today)
+      .concat({ date: today, pct, note, at: new Date().toISOString() }).slice(-90);
+    if (pct > 0 && task.status === 'todo') task.status = 'progress';
+    if (pct === 100) {
+      finished = true;
+      if (T.isReviewFreeRecurring(task)) completeNow(db, task, today);
+      else task.status = 'review';
+    }
+    logActivity(db, `<b>${T.escapeHtml(req.session.name)}</b> updated "${T.escapeHtml(task.title)}" to ${pct}%${note ? ' — ' + T.escapeHtml(note) : ''}`);
+    save(db);
+  }
+  const to = req.body.back || '/employee/dashboard';
+  res.redirect(finished ? to + (to.indexOf('?') !== -1 ? '&' : '?') + 'cheer=1' : to);
+});
+
 router.post('/tasks/:id/complete-direct', (req, res) => {
   const db = load();
   const task = myTask(db, req.params.id, req.session.userId);
-  if (task && task.status === 'progress' && T.isReviewFreeRecurring(task)) {
-    // Stays marked Completed for the rest of today so it's clear it's done; the daily
-    // catch-up in db.js load() resets it to To Do once the date actually rolls over.
-    task.status = 'completed';
-    task.completedAt = new Date().toISOString();
-    if (task.recurrence === 'daily') {
-      // Remember which day this occurrence was done, so the calendar marks only that
-      // day Completed — the task itself resets to To Do tomorrow.
-      task.completedDates = task.completedDates || [];
-      const today = todayStr();
-      if (task.completedDates.indexOf(today) === -1) task.completedDates.push(today);
-    }
-    logActivity(db, `<b>${T.escapeHtml(req.session.name)}</b> completed "${T.escapeHtml(task.title)}" (no review needed) — resets to To Do tomorrow`);
+  // 'todo' too: the one-click Done button on the dashboard skips the separate Start step.
+  // A Daily task that only starts on a later day can't be done early: it would sit Completed
+  // through its first real day and then be recorded as missed.
+  const notStarted = task && task.recurrence === 'daily' && task.startDate > todayStr();
+  let cheer = '';
+  if (task && !notStarted && (task.status === 'todo' || task.status === 'progress') && T.isReviewFreeRecurring(task)) {
+    completeNow(db, task, todayStr());
+    logActivity(db, `<b>${T.escapeHtml(req.session.name)}</b> completed "${T.escapeHtml(task.title)}" (no review needed)`);
     save(db);
+    cheer = 'cheer=1'; // the page it lands on throws confetti (see partials/footer.ejs)
   }
-  res.redirect(T.reopenUrl(req.body.back, req.params.id));
+  // stay: the dashboard's Done button returns to the list instead of opening the task panel.
+  const to = req.body.stay ? (req.body.back || '/employee/dashboard') : T.reopenUrl(req.body.back, req.params.id);
+  res.redirect(cheer ? to + (to.indexOf('?') !== -1 ? '&' : '?') + cheer : to);
 });
 
 router.post('/tasks/:id/block', (req, res) => {

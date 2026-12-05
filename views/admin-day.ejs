@@ -1,0 +1,106 @@
+<%- include('partials/header') %>
+<%
+  var dayLists = [
+    { key: 'done', label: 'Done today', cls: 'done', icon: '✅' },
+    { key: 'pending', label: 'Still open / missed', cls: 'pending', icon: '⚠️' },
+    { key: 'tomorrow', label: 'Planned for tomorrow', cls: 'tomorrow', icon: '📅' }
+  ];
+  var totals = { done: 0, pending: 0, tomorrow: 0 };
+  rows.forEach(function (r) { dayLists.forEach(function (l) { totals[l.key] += r[l.key].length; }); });
+  var initialsOf = function (name) { return name.trim().split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase(); };
+%>
+<div class="container container-wide">
+  <div class="page-head">
+    <div>
+      <div class="eyebrow-date">ADMIN OVERVIEW</div>
+      <h1><%= heading %></h1>
+      <p>Har employee ka aaj ka kaam ek nazar mein. Naam par click karein to poori list khulegi.</p>
+    </div>
+    <a class="btn outline small" href="/admin/preview">Preview animations</a>
+  </div>
+
+  <%# The whole team at a glance %>
+  <div class="ds-tiles">
+    <% dayLists.forEach(function (l) { %>
+      <div class="ds-tile <%= l.cls %>">
+        <div class="ds-tile-num"><%= totals[l.key] %></div>
+        <div class="ds-tile-label"><%= l.icon %> <%= l.label %></div>
+      </div>
+    <% }) %>
+    <div class="ds-tile leave">
+      <div class="ds-tile-num"><%= leaveRequests.length %></div>
+      <div class="ds-tile-label">🛡️ Leave requests waiting</div>
+    </div>
+  </div>
+
+  <% if (leaveRequests.length) { %>
+    <div class="list-card ds-leave">
+      <div class="list-card-head section-card-head"><h2>Streak leave requests <span class="tag-count"><%= leaveRequests.length %></span></h2></div>
+      <% leaveRequests.forEach(function (r) { %>
+        <div class="leave-row">
+          <div class="leave-body">
+            <div class="leave-title"><%= r.name %> &middot; leave on <%= r.dateLabel %></div>
+            <div class="leave-reason"><%= r.reason %></div>
+          </div>
+          <form method="POST" action="/admin/streak-requests/<%= r.id %>/reject"><button class="btn btn-danger small" type="submit">Reject &middot; streak breaks</button></form>
+          <form method="POST" action="/admin/streak-requests/<%= r.id %>/approve"><button class="btn small" type="submit">Accept &middot; keep streak</button></form>
+        </div>
+      <% }) %>
+    </div>
+  <% } %>
+
+  <% if (!rows.length) { %>
+    <div class="list-card"><div class="empty-state"><div class="empty-state-title">No employees yet.</div><div class="empty-state-sub">Add one from the Employees page.</div></div></div>
+  <% } %>
+
+  <%# One line per employee; click it to open their three lists %>
+  <% rows.forEach(function (r, i) { %>
+    <%
+      var dayAll = r.done.length + r.pending.length;
+      var dayPct = dayAll ? Math.round((r.done.length / dayAll) * 100) : 0;
+      var late = r.pending.filter(function (t) { return t.overdue; }).length;
+    %>
+    <details class="ds-emp">
+      <summary>
+        <span class="ds-rank">#<%= i + 1 %></span>
+        <span class="ds-avatar"<% if (r.employee.photo) { %> style="background-image:url('<%= r.employee.photo %>');"<% } %>><%= r.employee.photo ? '' : initialsOf(r.employee.name) %></span>
+        <span class="ds-who">
+          <span class="ds-name"><%= r.employee.name %></span>
+          <span class="ds-streak">🔥 <%= r.streak ? r.streak + '-day streak' : 'No streak' %> &middot; <%= r.week %> done in 7 days</span>
+        </span>
+        <span class="ds-bar-wrap">
+          <span class="ds-bar" role="progressbar" aria-valuemin="0" aria-valuemax="<%= dayAll %>" aria-valuenow="<%= r.done.length %>" aria-label="<%= r.employee.name %>: tasks done today"><span style="width:<%= dayPct %>%;"></span></span>
+          <span class="ds-bar-text"><%= dayAll ? r.done.length + ' of ' + dayAll + ' done today' : 'Nothing due today' %></span>
+        </span>
+        <span class="ds-counts">
+          <span class="ds-count done" title="Done today">✅ <%= r.done.length %></span>
+          <span class="ds-count pending" title="Still open or missed">⚠️ <%= r.pending.length %><% if (late) { %> <small>(<%= late %> late)</small><% } %></span>
+          <span class="ds-count tomorrow" title="Planned for tomorrow">📅 <%= r.tomorrow.length %></span>
+        </span>
+        <span class="ds-chevron" aria-hidden="true">▾</span>
+      </summary>
+      <div class="ds-lists">
+        <% dayLists.forEach(function (l) { %>
+          <div class="ds-list <%= l.cls %>">
+            <div class="ds-list-label"><%= l.icon %> <%= l.label %> <span class="tag-count"><%= r[l.key].length %></span></div>
+            <% if (r[l.key].length) { %>
+              <% r[l.key].forEach(function (t) { %>
+                <a class="ds-task" href="<%= taskUrl(pageUrl, t.id) %>">
+                  <span class="ds-task-title"><%= t.title %></span>
+                  <% if (l.key === 'pending' && t.overdue) { %><span class="attn-badge overdue"><%= t.overdueDaysCount %>d late</span><% } %>
+                  <% if (t.progress && l.key !== 'done') { %><span class="day-span"><%= t.progress %>%</span><% } %>
+                  <% if (t.progressNote && l.key !== 'done') { %><span class="ds-task-note">&ldquo;<%= t.progressNote %>&rdquo;</span><% } %>
+                </a>
+              <% }) %>
+            <% } else { %>
+              <div class="ds-none">Nothing here</div>
+            <% } %>
+          </div>
+        <% }) %>
+      </div>
+    </details>
+  <% }) %>
+</div>
+<%- include('partials/task-detail') %>
+<%- include('partials/task-modal') %>
+<%- include('partials/footer') %>

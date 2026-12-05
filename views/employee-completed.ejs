@@ -1,4 +1,5 @@
 <%- include('partials/header') %>
+<% var list = filtered.slice().sort(function (a, b) { return (b.completedAt || '').localeCompare(a.completedAt || ''); }); %>
 <div class="container container-wide">
   <div class="page-head">
     <div>
@@ -8,10 +9,23 @@
     </div>
   </div>
 
-  <div class="list-card">
-    <div class="list-card-head section-card-head"><h2>Completed <span class="tag-count"><%= filtered.length %></span></h2></div>
-    <%- include('partials/task-table', { tasks: filtered, showAssignee: false, showDelete: false, pageUrl: pageUrl, emptyTitle: 'Abhi tak koi task complete nahi hua hai.' }) %>
-  </div>
+  <section class="tk-pile done">
+    <div class="tk-pile-head">
+      <span class="tk-pile-icon" aria-hidden="true">✅</span>
+      <h2>Completed</h2>
+      <span class="tk-pile-count"><%= list.length %></span>
+      <span class="tk-pile-hint">Newest first</span>
+    </div>
+    <% if (!list.length) { %>
+      <div class="tk-pile-empty">Abhi tak koi task complete nahi hua hai.</div>
+    <% } else { %>
+      <div class="tk-grid">
+        <% list.forEach(function (t) { %>
+          <%- include('partials/tk-card', { t: t, pile: 'done', pageUrl: pageUrl }) %>
+        <% }) %>
+      </div>
+    <% } %>
+  </section>
 </div>
 <%- include('partials/task-detail') %>
 <%- include('partials/footer') %>

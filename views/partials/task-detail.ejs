@@ -9,21 +9,25 @@
   // An admin can also be assigned tasks, and works those like an employee would (start / submit / block).
   var isMine = isAdmin && typeof userId !== 'undefined' && t.assignedTo === userId;
   var basePath = isAdmin ? '/admin' : '/employee';
+  // Mirrors T.ownEditable(): an employee's own task, until an admin has changed it.
+  var canOwnEdit = isEmployee && t.isAdditional && t.assignedById === userId && !t.adminEdited;
+  var canEdit = isAdmin || canOwnEdit;
   var STEP_STATUSES = ['todo', 'progress', 'review', 'completed'];
   var effectiveIndex = STEP_STATUSES.indexOf(t.status);
   if (t.status === 'changes' || t.status === 'blocked') effectiveIndex = STEP_STATUSES.indexOf('progress');
   var STEP_LABELS = { todo: 'To Do', progress: 'In Progress', review: 'In Review', completed: 'Completed' };
+  var checkDone = t.checklist.filter(function (c) { return c.done; }).length;
   var WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 %>
 <div class="overlay open" id="taskOverlay">
-  <div class="detail-panel">
+  <div class="detail-panel r-<%= t.recurrence || 'none' %>">
     <div class="detail-head">
       <div class="detail-head-top">
         <div>
           <div class="detail-id">TSK-<%= t.id %></div>
           <div class="detail-title"><%= t.title %></div>
         </div>
-        <a href="<%= pageUrl %>" class="close-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a>
+        <a href="<%= pageUrl %>" class="close-btn" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a>
       </div>
       <div class="detail-badges">
         <span class="badge p-<%= t.priority %>"><%= t.priorityText %></span>
@@ -34,8 +38,8 @@
         <% if (t.isMilestone) { %>
           <span class="milestone-badge" title="Milestone"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 22V4M4 4h11l-2 4 2 4H4"/></svg>Milestone</span>
         <% } %>
-        <% if (t.isAdditional) { %>
-          <span class="additional-badge" title="Employee ne khud add kiya">Additional</span>
+        <% if (t.adminEdited) { %>
+          <span class="attn-badge review" title="Admin ne yeh task badla hai — ab sirf admin edit kar sakte hain">Changed by admin</span>
         <% } %>
         <% if (t.overdue) { %><span class="attn-badge overdue"><%= t.overdueDaysCount %> day<%= t.overdueDaysCount > 1 ? 's' : '' %> overdue</span><% } %>
       </div>
@@ -61,12 +65,12 @@
     <div class="detail-body">
       <div class="detail-block">
         <div class="detail-block-label">
-          Description &amp; Expected Output
-          <% if (isAdmin) { %><button type="button" class="link-more" id="showEditBtn" style="border:none;background:none;cursor:pointer;">Edit</button><% } %>
+          <span>📝 Description &amp; Expected Output</span>
+          <% if (canEdit) { %><button type="button" class="link-more" id="showEditBtn" style="border:none;background:none;cursor:pointer;">Edit</button><% } %>
         </div>
         <div class="detail-desc" id="descReadView"><%= t.description || 'No description provided.' %></div>
-        <% if (isAdmin) { %>
-          <form method="POST" action="/admin/tasks/<%= t.id %>/update" id="editTitleDescForm" style="display:none;">
+        <% if (canEdit) { %>
+          <form method="POST" action="<%= basePath %>/tasks/<%= t.id %>/update" id="editTitleDescForm" style="display:none;">
             <input type="hidden" name="back" value="<%= pageUrl %>">
             <input type="text" name="title" value="<%= t.title %>" required class="editable-field-title">
             <textarea name="description" rows="4" class="editable-field-desc"><%= t.description %></textarea>
@@ -91,10 +95,20 @@
         </div>
       <% } %>
 
+      <% if (t.progress || t.progressLog.length) { %>
+        <div class="detail-block">
+          <div class="detail-block-label"><span>📈 Progress</span><span class="detail-count"><%= t.progress %>%</span></div>
+          <div class="day-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= t.progress %>" aria-label="Task progress"><div class="day-progress-bar" style="width:<%= t.progress %>%;"></div></div>
+          <% t.progressLog.slice(-5).reverse().forEach(function (l) { %>
+            <div class="prog-log"><b><%= l.date %> &middot; <%= l.pct %>%</b> <%= l.note || '—' %></div>
+          <% }) %>
+        </div>
+      <% } %>
+
       <div class="detail-block">
         <div class="meta-grid">
           <div>
-            <div class="meta-item-label">Assigned to</div>
+            <div class="meta-item-label">👤 Assigned to</div>
             <div class="meta-item-val">
               <% if (isAdmin) { %>
                 <form method="POST" action="/admin/tasks/<%= t.id %>/update">
@@ -108,9 +122,9 @@
               <% } %>
             </div>
           </div>
-          <div><div class="meta-item-label">Assigned by</div><div class="meta-item-val"><%= t.assignedByName %></div></div>
+          <div><div class="meta-item-label">✍️ Assigned by</div><div class="meta-item-val"><%= t.assignedByName %></div></div>
           <div>
-            <div class="meta-item-label">Start date</div>
+            <div class="meta-item-label">🚀 Start date</div>
             <div class="meta-item-val">
               <% if (isAdmin && t.recurrence !== 'weekly' && t.recurrence !== 'monthly') { %>
                 <form method="POST" action="/admin/tasks/<%= t.id %>/update"><input type="hidden" name="back" value="<%= pageUrl %>"><input type="date" name="startDate" class="autosubmit-field" value="<%= t.startDate %>"></form>
@@ -119,7 +133,7 @@
           </div>
           <% if (t.recurrence !== 'daily') { %>
             <div>
-              <div class="meta-item-label">Due date</div>
+              <div class="meta-item-label">🎯 Due date</div>
               <div class="meta-item-val">
                 <% if (isAdmin && t.recurrence === 'none') { %>
                   <form method="POST" action="/admin/tasks/<%= t.id %>/update"><input type="hidden" name="back" value="<%= pageUrl %>"><input type="date" name="dueDate" class="autosubmit-field" value="<%= t.dueDate %>"></form>
@@ -134,7 +148,7 @@
             </div>
           <% } %>
           <div>
-            <div class="meta-item-label">Repeats</div>
+            <div class="meta-item-label">🔁 Repeats</div>
             <div class="meta-item-val">
               <% if (isAdmin) { %>
                 <form method="POST" action="/admin/tasks/<%= t.id %>/update">
@@ -152,7 +166,7 @@
           </div>
           <% if (t.recurrence === 'weekly') { %>
             <div>
-              <div class="meta-item-label">Repeat Days</div>
+              <div class="meta-item-label">📆 Repeat Days</div>
               <div class="meta-item-val">
                 <% if (isAdmin) { %>
                   <div style="display:flex;align-items:center;gap:4px;">
@@ -182,7 +196,7 @@
           <% } %>
           <% if (t.recurrence === 'monthly') { %>
             <div>
-              <div class="meta-item-label">Day of Month</div>
+              <div class="meta-item-label">📆 Day of Month</div>
               <div class="meta-item-val">
                 <% if (isAdmin) { %>
                   <form method="POST" action="/admin/tasks/<%= t.id %>/update">
@@ -201,7 +215,10 @@
       </div>
 
       <div class="detail-block">
-        <div class="detail-block-label">Checklist</div>
+        <div class="detail-block-label"><span>☑️ Checklist</span><% if (t.checklist.length) { %><span class="detail-count"><%= checkDone %> of <%= t.checklist.length %> done</span><% } %></div>
+        <% if (t.checklist.length) { %>
+          <div class="tk-prog detail-check-bar" role="progressbar" aria-valuemin="0" aria-valuemax="<%= t.checklist.length %>" aria-valuenow="<%= checkDone %>" aria-label="Checklist done"><span style="width:<%= Math.round(checkDone / t.checklist.length * 100) %>%;"></span></div>
+        <% } %>
         <div>
           <% if (t.checklist.length) { %>
             <% t.checklist.forEach(function (c, idx) { %>
@@ -224,7 +241,7 @@
               </div>
             <% }) %>
           <% } else { %>
-            <div style="font-size:12.5px;color:var(--text-faint);padding:4px 0 2px;">Abhi koi checklist item nahi hai<% if (!readOnly) { %> — neeche box mein add karein.<% } %></div>
+            <div class="detail-empty">Abhi koi checklist item nahi hai<% if (!readOnly) { %> — neeche box mein add karein.<% } %></div>
           <% } %>
         </div>
         <% if (!readOnly) { %>
@@ -237,7 +254,7 @@
       </div>
 
       <div class="detail-block">
-        <div class="detail-block-label">Reference Files &amp; Attachments</div>
+        <div class="detail-block-label"><span>📎 Reference Files &amp; Attachments</span><% if (t.files.length) { %><span class="detail-count"><%= t.files.length %></span><% } %></div>
         <div>
           <% if (t.files.length) { %>
             <% t.files.forEach(function (f, fidx) { %>
@@ -257,7 +274,7 @@
               </div>
             <% }) %>
           <% } else { %>
-            <div style="font-size:12.5px;color:var(--text-faint);">No reference files attached yet.</div>
+            <div class="detail-empty">No reference files attached yet.</div>
           <% } %>
         </div>
         <% if (isAdmin) { %>
@@ -270,7 +287,7 @@
       </div>
 
       <div class="detail-block">
-        <div class="detail-block-label">Comments &amp; Feedback</div>
+        <div class="detail-block-label"><span>💬 Comments &amp; Feedback</span><% if (t.comments.length) { %><span class="detail-count"><%= t.comments.length %></span><% } %></div>
         <div>
           <% if (t.comments.length) { %>
             <% t.comments.forEach(function (c) { %>
@@ -283,7 +300,7 @@
               </div>
             <% }) %>
           <% } else { %>
-            <div style="font-size:12.5px;color:var(--text-faint);">No comments yet.</div>
+            <div class="detail-empty">No comments yet.</div>
           <% } %>
         </div>
         <% if (!readOnly) { %>
@@ -325,6 +342,12 @@
 
     <div class="detail-footer">
       <% if (isEmployee) { %>
+        <% if (canOwnEdit) { %>
+          <form method="POST" action="/employee/tasks/<%= t.id %>/delete" style="margin-right:auto;" onsubmit="return confirm('Delete this task permanently?');">
+            <input type="hidden" name="back" value="<%= pageUrl %>">
+            <button class="btn outline" type="submit">Delete</button>
+          </form>
+        <% } %>
         <% if (t.status === 'todo') { %>
           <button type="button" class="btn btn-danger" id="showBlockFormBtn">Mark as Blocked</button>
           <form method="POST" action="/employee/tasks/<%= t.id %>/start"><input type="hidden" name="back" value="<%= pageUrl %>"><button class="btn" type="submit">Start Task</button></form>

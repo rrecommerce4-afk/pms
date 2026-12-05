@@ -6,15 +6,23 @@
     : 'Abhi koi active task nahi hai — nice and clear!';
 %>
 <div class="container container-wide">
-  <div class="page-head">
+  <div class="page-head emp-hero">
     <div>
       <div class="eyebrow-date">MY WORK</div>
       <h1><%= heading %></h1>
       <p><%= pageDesc %></p>
     </div>
+    <div class="streak-box">
+      <div class="streak-chip" id="streakChip" title="Working days in a row with at least one task finished">🔥 <%= stats.streak ? stats.streak + '-day streak' : 'Start your streak today' %></div>
+      <% if (leavePending) { %><div class="streak-note">⏳ Leave request waiting for admin</div><% } %>
+      <div class="hero-pills">
+        <button type="button" class="hero-pill" data-sound-toggle></button>
+        <button type="button" class="hero-pill" id="openLeaveBtn">🛡️ On leave? Keep your streak</button>
+      </div>
+    </div>
   </div>
 
-  <div class="summary-row">
+  <div class="summary-row emp-stats">
     <a class="sum-card" href="/employee/tasks">
       <div class="sum-card-top"><span class="sum-label">My Tasks</span><div class="sum-icon" style="background:var(--info-soft);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--info)" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg></div></div>
       <div class="sum-value"><%= summary.total %></div><div class="sum-sub">Assigned to me</div>
@@ -37,29 +45,100 @@
     </a>
   </div>
 
-  <div class="list-card">
-    <div class="list-card-head section-card-head"><h2>Today's Focus</h2></div>
-    <div style="padding:16px 18px;">
-      <% if (focus.length) { %>
-        <div class="focus-grid">
-          <% focus.forEach(function (t) { %>
-            <div class="focus-card<%= t.status === 'changes' ? ' changes' : '' %>">
-              <div class="fc-top"><div class="fc-title"><%= t.title %></div><span class="badge p-<%= t.priority %>"><%= t.priorityText %></span></div>
-              <div class="fc-meta">Due <%= t.dueLabel %> &middot; <%= t.statusLabel %></div>
-              <div class="fc-actions"><a class="btn" href="<%= taskUrl(pageUrl, t.id) %>"><%= t.status === 'changes' ? 'View Feedback' : (t.status === 'todo' ? 'Start Task' : 'Open') %></a></div>
+  <%
+    var dayTotal = focus.length + doneToday;
+    var dayPct = dayTotal ? Math.round((doneToday / dayTotal) * 100) : 0;
+    var dayCols = [
+      { key: 'today', title: 'Today', offset: 0, tasks: focus, empty: 'Aaj ka sab kaam ho gaya — ya abhi kuch add nahi kiya.' },
+      { key: 'tomorrow', title: 'Tomorrow', offset: 1, tasks: tomorrowTasks, empty: 'Kal ke liye abhi kuch plan nahi hai — aaj hi add kar lein.' }
+    ];
+  %>
+  <div class="day-grid">
+    <% dayCols.forEach(function (col) { %>
+      <section class="day-col <%= col.key %>">
+        <div class="day-head">
+          <h2><%= col.title %> <span class="tag-count"><%= col.tasks.length %></span></h2>
+          <button type="button" class="btn small" data-add-task="<%= col.offset %>">+ Add task</button>
+        </div>
+        <% if (col.key === 'today' && dayTotal) { %>
+          <div class="day-progress" role="progressbar" aria-valuemin="0" aria-valuemax="<%= dayTotal %>" aria-valuenow="<%= doneToday %>" aria-label="Tasks done today">
+            <div class="day-progress-bar" style="width:<%= dayPct %>%;"></div>
+          </div>
+          <div class="day-progress-text"><%= doneToday %> of <%= dayTotal %> done today</div>
+        <% } %>
+        <% if (col.tasks.length) { %>
+          <% col.tasks.forEach(function (t) { %>
+            <div class="day-card r-<%= t.recurrence || 'none' %>">
+              <div class="day-card-body">
+              <a class="day-card-title" href="<%= taskUrl(pageUrl, t.id) %>"><%= t.title %></a>
+              <div class="day-card-meta">
+                <span class="day-type"><%= t.recurText || 'One-time' %></span>
+                <span class="badge p-<%= t.priority %>"><%= t.priorityText %></span>
+                <% if (col.key === 'today') { %><span class="status-pill <%= t.statusPill %>"><%= t.statusLabel %></span><% } %>
+                <% if (t.multiDay) { %><span class="day-span"><%= col.key === 'today' && !t.overdue ? 'Day ' + t.dayNo + ' of ' + t.dayTotal + ' · ' : '' %>due <%= t.dueLabel %></span><% } %>
+                <% if (col.key === 'today' && t.overdue) { %><span class="attn-badge overdue">Missed &middot; <%= t.overdueDaysCount %> day<%= t.overdueDaysCount > 1 ? 's' : '' %> late</span><% } %>
+                <% if (t.adminEdited) { %><span class="attn-badge review">Changed by admin</span><% } else if (t.isAdditional) { %><span class="day-mine">Mine</span><% } %>
+              </div>
+              </div>
+              <% if (col.key === 'today' && t.multiDay) { %>
+                <form class="prog" method="POST" action="/employee/tasks/<%= t.id %>/progress" data-progress data-finish="<%= t.reviewFree ? 'Finish task 🎉' : 'Send for review 🚀' %>">
+                  <input type="hidden" name="back" value="<%= pageUrl %>">
+                  <div class="prog-head"><span>Today's progress</span><b><span data-prog-num><%= t.progress %></span>% done</b></div>
+                  <div class="prog-slider" style="--p:<%= t.progress %>;">
+                    <div class="prog-track"><div class="prog-fill"></div></div>
+                    <input type="range" name="pct" min="0" max="100" step="5" value="<%= t.progress %>" aria-label="Progress on <%= t.title %>, percent">
+                    <div class="prog-face" aria-hidden="true">
+                      <span class="prog-ring"><span class="prog-photo"<% if (me.photo) { %> style="background-image:url('<%= me.photo %>');"<% } %>><%= me.photo ? '' : me.initials %></span></span>
+                      <span class="prog-mood" data-prog-mood>🙂</span>
+                    </div>
+                  </div>
+                  <label for="note-<%= t.id %>">Today's update (one line)</label>
+                  <input type="text" name="note" id="note-<%= t.id %>" maxlength="200" value="<%= t.progressToday %>" placeholder="e.g. Slides 1 to 8 done, pricing slide pending">
+                  <div class="prog-foot">
+                    <span>Your admin sees this update. 100% <%= t.reviewFree ? 'marks the task complete' : 'sends the task for review' %>.</span>
+                    <button class="btn small" type="submit" data-prog-save>Save update</button>
+                  </div>
+                </form>
+              <% } else if (col.key === 'today' && t.reviewFree && (t.status === 'todo' || t.status === 'progress')) { %>
+                <form method="POST" action="/employee/tasks/<%= t.id %>/complete-direct">
+                  <input type="hidden" name="back" value="<%= pageUrl %>">
+                  <input type="hidden" name="stay" value="1">
+                  <button class="btn small" type="submit" aria-label="Mark &quot;<%= t.title %>&quot; done">✓ Done</button>
+                </form>
+              <% } %>
             </div>
           <% }) %>
-        </div>
-      <% } else { %>
-        <div class="empty-state">
-          <svg width="34" height="34" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <div class="empty-state-title">Aaj koi urgent task nahi hai</div>
-        </div>
-      <% } %>
-    </div>
+        <% } else { %>
+          <div class="day-empty"><%= col.empty %></div>
+        <% } %>
+      </section>
+    <% }) %>
   </div>
 
-  <div class="list-card">
+  <% var monthRows = [
+       { key: 'onTime', label: 'Completed on time', cls: 'ok' },
+       { key: 'late', label: 'Completed late (was missed)', cls: 'late' },
+       { key: 'missed', label: 'Still missed', cls: 'miss' }
+     ]; %>
+  <div class="emp-two">
+  <div class="month-card">
+    <h2>📊 This month</h2>
+    <% if (month.total) { %>
+      <div class="month-bar" role="img" aria-label="<%= month.onTime %> completed on time, <%= month.late %> completed late, <%= month.missed %> still missed">
+        <% monthRows.forEach(function (r) { if (month[r.key]) { %><span class="month-seg <%= r.cls %>" style="flex-grow:<%= month[r.key] %>;"></span><% } }) %>
+      </div>
+    <% } else { %>
+      <div class="month-bar empty"></div>
+    <% } %>
+    <div class="month-tiles">
+      <% monthRows.forEach(function (r) { %>
+        <div class="month-tile <%= r.cls %>"><b><%= month[r.key] %></b><span><%= r.label %></span></div>
+      <% }) %>
+    </div>
+    <a class="month-link" href="/employee/completed">View full task history →</a>
+  </div>
+
+  <div class="list-card emp-panel">
     <div class="list-card-head section-card-head">
       <h2>🏁 Milestones</h2>
       <span class="tag-count"><%= milestones.length %></span>
@@ -78,10 +157,11 @@
       </div>
     <% } %>
   </div>
+  </div>
 
-  <div class="list-card">
+  <div class="list-card emp-panel">
     <div class="list-card-head section-card-head">
-      <h2>My Task List</h2>
+      <h2>📋 My Task List</h2>
       <%- include('partials/view-toggle', { basePath: '/employee/dashboard' }) %>
     </div>
     <% if (filters.view === 'kanban') { %>
@@ -92,8 +172,8 @@
   </div>
 
   <div class="split-row">
-    <div class="section-card col-main" style="padding:0;">
-      <div class="list-card-head section-card-head"><h2>Review Updates</h2></div>
+    <div class="section-card col-main emp-panel" style="padding:0;">
+      <div class="list-card-head section-card-head"><h2>🔔 Review Updates</h2></div>
       <% if (reviewUpdates.length) { %>
         <% reviewUpdates.forEach(function (t) { %>
           <% var lastComment = t.comments.length ? t.comments[t.comments.length - 1] : null; %>
@@ -106,8 +186,8 @@
         <div class="empty-state"><div class="empty-state-title">Koi review update nahi hai</div></div>
       <% } %>
     </div>
-    <div class="section-card col-side" style="padding:0;">
-      <div class="list-card-head section-card-head"><h2>Upcoming Tasks</h2></div>
+    <div class="section-card col-side emp-panel" style="padding:0;">
+      <div class="list-card-head section-card-head"><h2>⏰ Upcoming Tasks</h2></div>
       <% if (upcoming.length) { %>
         <% upcoming.forEach(function (t) { %>
           <a class="attn-row" href="<%= taskUrl(pageUrl, t.id) %>">
@@ -122,4 +202,66 @@
   </div>
 </div>
 <%- include('partials/task-detail') %>
+<%- include('partials/additional-task-modal') %>
+
+<div class="modal-backdrop" id="leave-modal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>Keep my streak on leave</h3>
+      <button type="button" class="modal-close" id="leaveClose" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form method="POST" action="/employee/streak/leave">
+        <div class="field">
+          <label for="leaveDate">Leave date</label>
+          <input type="date" name="date" id="leaveDate" value="<%= todayIso %>" required>
+        </div>
+        <div class="field">
+          <label for="leaveReason">Reason</label>
+          <textarea name="reason" id="leaveReason" rows="3" maxlength="200" placeholder="e.g. Family function, sick leave..." required></textarea>
+        </div>
+        <div style="font-size:12px;color:var(--text-faint);margin-top:-8px;">Admin accept kare to streak chalti rahegi. Reject hone par us din streak toot jayegi.</div>
+        <div class="emp-form-actions" style="margin-top:6px;">
+          <button type="button" class="btn outline" id="leaveCancel">Cancel</button>
+          <button class="btn" type="submit">Send to admin</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<%- include('partials/streak-broken') %>
+<%- include('partials/streak-saved') %>
+
+<script>
+  (function () {
+    // Progress sliders: the face rides along, its ring fills and its mood lifts as the number goes up.
+    var moods = [[100, '🤩'], [75, '😄'], [50, '😀'], [25, '🙂'], [5, '😐'], [0, '😴']];
+    document.querySelectorAll('form[data-progress]').forEach(function (form) {
+      var range = form.querySelector('input[type=range]');
+      var slider = form.querySelector('.prog-slider');
+      var save = form.querySelector('[data-prog-save]');
+      function paint() {
+        var p = Number(range.value);
+        slider.style.setProperty('--p', p);
+        form.querySelector('[data-prog-num]').textContent = p;
+        form.querySelector('[data-prog-mood]').textContent = moods.filter(function (m) { return p >= m[0]; })[0][1];
+        save.textContent = p === 100 ? form.getAttribute('data-finish') : 'Save update';
+        form.classList.toggle('full', p === 100);
+      }
+      range.addEventListener('input', function () {
+        paint();
+        if (window.pmsTone) window.pmsTone(280 + Number(range.value) * 6); // pitch climbs with the percent
+      });
+      paint();
+    });
+
+    var leave = document.getElementById('leave-modal');
+    function toggleLeave(open) { leave.classList.toggle('open', open); if (open) document.getElementById('leaveReason').focus(); }
+    document.getElementById('openLeaveBtn').addEventListener('click', function () { toggleLeave(true); });
+    document.getElementById('leaveClose').addEventListener('click', function () { toggleLeave(false); });
+    document.getElementById('leaveCancel').addEventListener('click', function () { toggleLeave(false); });
+    leave.addEventListener('click', function (e) { if (e.target === leave) toggleLeave(false); });
+  })();
+</script>
 <%- include('partials/footer') %>
