@@ -2312,3 +2312,19 @@ img.logo-badge { background: #fff; object-fit: cover; padding: 2px; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .btn:hover, .sum-card:hover, .kanban-card:hover, .day-card:hover, .icon-btn:hover, .nav-link:hover svg { transform: none; }
 }
+
+/* ---------- My Profile intro: full-screen speed tunnel (the screen itself is built in footer.ejs) ---------- */
+/* Flat game colours, same as the profile page: navy 003049, red d62828, orange f77f00, yellow fcbf49, cream eae2b7. */
+.warp { position: fixed; inset: 0; z-index: 9999; background: #003049; overflow: hidden; animation: warp-in .25s ease-out; }
+@keyframes warp-in { from { opacity: 0; } }
+.warp canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.warp-core { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; font-family: Impact, "Arial Black", sans-serif; font-style: italic; text-transform: uppercase; animation: warp-zoom 2.4s cubic-bezier(.6,0,.9,.4) forwards; }
+.warp-core b { position: relative; font-size: clamp(40px, 9vw, 120px); font-weight: 400; line-height: 1; color: #eae2b7; text-shadow: 6px 6px 0 #d62828, 12px 12px 0 #001a29; }
+.warp-core span { position: relative; font-size: clamp(13px, 1.8vw, 22px); letter-spacing: .3em; color: #001a29; background: #fcbf49; border: 3px solid #001a29; padding: 4px 16px; animation: warp-blink .4s steps(2) infinite; }
+@keyframes warp-blink { 50% { opacity: .35; } }
+.warp-ring { position: absolute; width: 52vmin; height: 52vmin; border: 10px solid #fcbf49; animation: warp-spin 1.6s linear infinite; }
+.warp-ring.two { width: 68vmin; height: 68vmin; border-color: #d62828; animation-direction: reverse; animation-duration: 2.4s; }
+@keyframes warp-spin { to { transform: rotate(360deg); } }
+@keyframes warp-zoom { 0% { transform: scale(.2) rotate(-12deg); opacity: 0; } 22% { transform: scale(1.1) rotate(2deg); opacity: 1; } 30% { transform: scale(1); } 75% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(9); opacity: 0; } }
+.warp-flash { position: absolute; inset: 0; background: #eae2b7; transform: translateX(-105%) skewX(-12deg); animation: warp-flash .45s cubic-bezier(.7,0,.3,1) 2.15s forwards; }
+@keyframes warp-flash { to { transform: none; } }

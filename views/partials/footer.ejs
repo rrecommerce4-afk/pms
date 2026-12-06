@@ -206,6 +206,64 @@
       }
     }
 
+    // ---- My Profile: a full-screen warp tunnel with a rising sound, then the profile page opens ----
+    document.querySelectorAll('[data-profile-link]').forEach(function (link) {
+      link.addEventListener('click', function (e) {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; // plain link
+        e.preventDefault();
+        var o = document.createElement('div');
+        o.className = 'warp';
+        o.innerHTML = '<canvas></canvas><div class="warp-core"><i class="warp-ring"></i><i class="warp-ring two"></i><b></b><span>Player loading…</span></div><i class="warp-flash"></i>';
+        o.querySelector('b').textContent = link.getAttribute('data-name') || '';
+        document.body.appendChild(o);
+        // Back button can bring this page back exactly as it was left: take the screen away.
+        window.addEventListener('pageshow', function (ev) { if (ev.persisted) o.remove(); });
+
+        var cv = o.firstChild, g = cv.getContext('2d');
+        var w = cv.width = window.innerWidth, h = cv.height = window.innerHeight, far = Math.max(w, h) * 0.75;
+        var stars = [];
+        for (var i = 0; i < 280; i++) stars.push({ a: Math.random() * 6.283, r: Math.random() * far, s: Math.random() * 1.6 + 0.4 });
+        var start = performance.now();
+        (function frame(now) {
+          var p = Math.min((now - start) / 2300, 1);
+          g.fillStyle = 'rgba(0,48,73,0.3)';
+          g.fillRect(0, 0, w, h);
+          var speed = 1.5 + p * p * 70;
+          stars.forEach(function (s, n) {
+            var cos = Math.cos(s.a), sin = Math.sin(s.a), r2 = s.r + speed * s.s;
+            g.strokeStyle = ['#fcbf49', '#f77f00', '#d62828', '#eae2b7'][n % 4];
+            g.lineWidth = s.s * 2;
+            g.beginPath();
+            g.moveTo(w / 2 + cos * s.r, h / 2 + sin * s.r);
+            g.lineTo(w / 2 + cos * r2, h / 2 + sin * r2);
+            g.stroke();
+            s.r = r2 > far ? Math.random() * 40 : r2;
+          });
+          if (p < 1) requestAnimationFrame(frame);
+        })(start);
+
+        var c = audio();
+        if (c) c.resume().then(function () {
+          var t = c.currentTime;
+          // [wave, from Hz, to Hz, start, length, volume]: the climb, a shimmer above it, the landing boom
+          [['sawtooth', 55, 1300, 0, 2.2, 0.13], ['sine', 440, 2600, 0.6, 1.6, 0.06], ['sine', 150, 32, 2.15, 0.5, 0.45]].forEach(function (n) {
+            var osc = c.createOscillator(), gain = c.createGain();
+            osc.type = n[0];
+            osc.frequency.setValueAtTime(n[1], t + n[3]);
+            osc.frequency.exponentialRampToValueAtTime(n[2], t + n[3] + n[4]);
+            gain.gain.setValueAtTime(0.0001, t + n[3]);
+            gain.gain.exponentialRampToValueAtTime(n[5], t + n[3] + n[4] * (n[2] > n[1] ? 0.85 : 0.05));
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + n[3] + n[4]);
+            osc.connect(gain);
+            gain.connect(c.destination);
+            osc.start(t + n[3]);
+            osc.stop(t + n[3] + n[4] + 0.05);
+          });
+        });
+        setTimeout(function () { location.href = link.href; }, 2700);
+      });
+    });
+
     document.querySelectorAll('[data-sound-toggle]').forEach(function (b) {
       function label() { b.textContent = isOn() ? '🔊 Sound on' : '🔇 Sound off'; b.setAttribute('aria-pressed', String(isOn())); }
       label();

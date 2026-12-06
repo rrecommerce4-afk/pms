@@ -1,0 +1,216 @@
+<%# My Profile: on purpose a world of its own — frosted glass like macOS / iOS. It shares no layout or stylesheet with the rest of the app. %>
+<%# Colours: cool only — deep navy 023047, blue 219ebc, sky 8ecae6 and white. No red, orange or yellow. %>
+<%
+  var initials = (user.name || '?').trim().split(/\s+/).map(function (p) { return p.charAt(0).toUpperCase(); }).slice(0, 2).join('');
+  var roleText = user.roleTitle || (user.role === 'admin' ? 'Admin' : user.role === 'viewer' ? 'Viewer' : 'Team Member');
+  // Every 5 finished tasks is one level.
+  var level = Math.floor(doneCount / 5) + 1;
+  var xp = doneCount % 5;
+  var tiles = [
+    ['📞', 'Phone', user.phone],
+    ['🎂', 'Birthday', birthdayLabel],
+    ['✉️', 'Email', user.email],
+    ['🏢', 'Department', user.department],
+    ['🆘', 'Emergency contact', [user.emergencyName, user.emergencyPhone].filter(Boolean).join(' · ')],
+    ['🏠', 'Address', user.address]
+  ];
+%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title><%= user.name %> — Profile</title>
+<style>
+  :root { --navy: #023047; --blue: #219ebc; --accent: #bfe3f5; --soft: rgba(255,255,255,.78); }
+  * { box-sizing: border-box; margin: 0; }
+  body { min-height: 100vh; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif; color: #fff; background: var(--navy); overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+  /* Arriving: the cream flash that ended the intro fades away. */
+  body::after { content: ""; position: fixed; inset: 0; background: #eae2b7; pointer-events: none; animation: flash-out .8s ease-out forwards; }
+  @keyframes flash-out { to { opacity: 0; } }
+
+  /* The wallpaper behind the glass: big soft colour shapes that drift slowly. */
+  .wall { position: fixed; inset: 0; z-index: -1; overflow: hidden; }
+  .wall i { position: absolute; border-radius: 50%; filter: blur(70px); animation: drift 16s ease-in-out infinite alternate; }
+  .wall i:nth-child(1) { width: 46vw; height: 46vw; left: -10vw; top: -12vw; background: var(--blue); }
+  .wall i:nth-child(2) { width: 40vw; height: 40vw; right: -8vw; top: 12vh; background: #8ecae6; opacity: .75; animation-duration: 21s; animation-direction: alternate-reverse; }
+  .wall i:nth-child(3) { width: 38vw; height: 38vw; left: 28vw; bottom: -18vw; background: #5fa8d3; opacity: .7; animation-duration: 25s; }
+  @keyframes drift { to { transform: translate(7vw, 6vh) scale(1.18); } }
+
+  /* Frosted glass: see-through, blurred, with a bright edge on top like a real pane. */
+  .glass { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.34); border-radius: 28px;
+    -webkit-backdrop-filter: blur(28px) saturate(170%); backdrop-filter: blur(28px) saturate(170%);
+    box-shadow: 0 12px 40px rgba(0,26,41,.3), inset 0 1px 0 rgba(255,255,255,.5); }
+  .lift { transition: transform .35s cubic-bezier(.2,.9,.3,1.3), background .3s; }
+  .lift:hover { transform: translateY(-6px) scale(1.02); background: rgba(255,255,255,.22); }
+  :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+  /* Widgets float up into place one after another, with a small spring. */
+  .rise { animation: rise .8s cubic-bezier(.2,.9,.3,1.25) both; animation-delay: calc(var(--i, 0) * 80ms + .4s); }
+  @keyframes rise { from { opacity: 0; transform: translateY(46px) scale(.92); } }
+
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 22px 22px 70px; }
+  .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 10px 8px 8px; border-radius: 999px; margin-bottom: 26px; position: sticky; top: 14px; z-index: 5; }
+  .pill { display: inline-block; font: inherit; font-size: 14px; font-weight: 600; color: #fff; text-decoration: none; cursor: pointer; padding: 9px 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,.4); background: rgba(255,255,255,.18); transition: background .2s, transform .2s; }
+  .pill:hover { background: rgba(255,255,255,.34); transform: scale(1.04); }
+  .dots { display: flex; gap: 7px; padding-right: 8px; }
+  .dots i { width: 12px; height: 12px; border-radius: 50%; background: rgba(255,255,255,.9); }
+  .dots i:nth-child(2) { background: rgba(255,255,255,.6); } .dots i:nth-child(3) { background: rgba(255,255,255,.35); }
+
+  .hero { display: grid; grid-template-columns: auto 1fr; gap: 32px; align-items: center; padding: 30px 34px; margin-bottom: 20px; }
+  /* The ring around the photo fills up with XP. */
+  .ring { position: relative; width: 176px; height: 176px; border-radius: 50%; padding: 8px; background: conic-gradient(var(--accent) var(--xp), rgba(255,255,255,.22) 0); }
+  .face { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 60px; font-weight: 700; background: var(--navy); border: 3px solid rgba(255,255,255,.7); }
+  .face img { width: 100%; height: 100%; object-fit: cover; }
+  .lvl { position: absolute; right: -4px; bottom: 4px; padding: 5px 13px; border-radius: 999px; font-size: 14px; font-weight: 800; color: var(--navy); background: #fff; border: 2px solid var(--accent); animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.1); } }
+  .eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: var(--soft); }
+  h1 { font-size: clamp(36px, 6.4vw, 76px); font-weight: 800; line-height: 1.02; letter-spacing: -.03em; margin: 6px 0 14px; overflow-wrap: anywhere; }
+  .who { min-width: 0; }
+  .xp { margin-top: 16px; font-size: 14px; color: var(--soft); }
+
+  h2 { font-size: 13px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--soft); margin: 30px 6px 12px; }
+  .widgets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .card { padding: 20px 22px; }
+  .label { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--soft); margin-bottom: 6px; }
+  .num { display: block; font-size: 56px; font-weight: 800; line-height: 1.05; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .unit { font-size: 14px; color: rgba(255,255,255,.8); }
+  .blood { display: flex; align-items: center; gap: 14px; }
+  .blood .drop { font-size: 50px; animation: beat 1.2s ease-in-out infinite; }
+  @keyframes beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.2); } 30% { transform: scale(1); } 45% { transform: scale(1.12); } }
+  .ico { display: inline-grid; place-items: center; width: 46px; height: 46px; font-size: 22px; border-radius: 14px; background: rgba(255,255,255,.22); border: 1px solid rgba(255,255,255,.4); margin-bottom: 12px; }
+  .value { font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+  .none { color: rgba(255,255,255,.55); font-weight: 400; }
+
+  /* Career stats, set out like a cricket player's page: one row per period, short column names. */
+  .career { padding: 8px 22px 16px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 14px 10px; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { font-size: 12px; font-weight: 700; letter-spacing: .16em; color: var(--accent); border-bottom: 1px solid rgba(255,255,255,.35); }
+  tbody th { font-size: 16px; font-weight: 600; }
+  tbody td { font-size: 26px; font-weight: 800; }
+  tbody tr + tr > * { border-top: 1px solid rgba(255,255,255,.18); }
+  tbody tr { transition: background .2s; }
+  tbody tr:hover { background: rgba(255,255,255,.1); }
+  tbody tr:last-child td { color: var(--accent); }
+  .key { font-size: 13px; color: rgba(255,255,255,.75); padding: 10px 10px 0; border-top: 1px solid rgba(255,255,255,.18); }
+  .key b { color: var(--accent); }
+
+  details { margin-top: 30px; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  form { margin-top: 16px; padding: 24px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  form label { display: block; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--soft); }
+  form .wide { grid-column: 1 / -1; }
+  input, select, textarea { display: block; width: 100%; margin-top: 7px; font: inherit; font-size: 16px; letter-spacing: 0; text-transform: none; color: #fff; background: rgba(0,26,41,.45); border: 1px solid rgba(255,255,255,.4); border-radius: 14px; padding: 11px 13px; color-scheme: dark; }
+  .save { justify-self: start; background: #fff; color: var(--navy); border-color: #fff; font-weight: 800; }
+  .save:hover { background: var(--accent); }
+  .toast { display: inline-block; margin-bottom: 20px; padding: 12px 20px; border-radius: 999px; font-weight: 600; }
+
+  @media (max-width: 820px) {
+    .hero { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 26px 20px; }
+    .ring { width: 150px; height: 150px; }
+    .widgets, .grid { grid-template-columns: 1fr 1fr; }
+    .blood { grid-column: 1 / -1; }
+    form { grid-template-columns: 1fr; }
+    tbody td { font-size: 20px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } body::after { display: none; } }
+</style>
+</head>
+<body>
+<div class="wall" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="wrap">
+  <div class="bar glass">
+    <a class="pill" href="<%= backUrl %>">‹ Back to work</a>
+    <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+  </div>
+
+  <% if (saved) { %><div class="toast glass rise" role="status">✅ Your details are saved.</div><% } %>
+
+  <section class="hero glass rise">
+    <div class="ring" style="--xp: <%= xp * 20 %>%">
+      <div class="face"><% if (user.photo) { %><img src="<%= user.photo %>" alt=""><% } else { %><%= initials %><% } %></div>
+      <span class="lvl">LVL <%= level %></span>
+    </div>
+    <div class="who">
+      <div class="eyebrow">Player profile</div>
+      <h1><%= user.name %></h1>
+      <span class="pill" style="cursor:default"><%= roleText %></span>
+      <div class="xp">XP <%= xp %> / 5 · <%= 5 - xp %> more task<%= 5 - xp === 1 ? '' : 's' %> to level <%= level + 1 %></div>
+    </div>
+  </section>
+
+  <section class="widgets">
+    <div class="card glass lift blood rise" style="--i:1">
+      <div class="drop" aria-hidden="true">🩸</div>
+      <div><div class="label">Blood group</div><% if (user.bloodGroup) { %><b class="num"><%= user.bloodGroup %></b><% } else { %><div class="value none">Not added yet</div><% } %></div>
+    </div>
+    <div class="card glass lift rise" style="--i:2"><div class="label">🔥 Streak</div><b class="num" data-count><%= stats.streak %></b><span class="unit">days in a row</span></div>
+    <div class="card glass lift rise" style="--i:3"><div class="label">⚡ Strike rate</div><b class="num"><span data-count><%= strikeRate %></span>%</b><span class="unit">of tasks finished</span></div>
+    <div class="card glass lift rise" style="--i:4"><div class="label">🏏 Not out</div><b class="num" data-count><%= notOut %></b><span class="unit">tasks still open</span></div>
+  </section>
+
+  <h2>🏏 Career stats</h2>
+  <section class="career glass rise" style="--i:5">
+    <table>
+      <thead><tr><th scope="col">FORMAT</th><th scope="col"><abbr title="Matches: days played">MAT</abbr></th><th scope="col"><abbr title="Runs: tasks finished">RUNS</abbr></th><th scope="col"><abbr title="High score: most tasks in one day">HS</abbr></th><th scope="col"><abbr title="Average: tasks per day played">AVG</abbr></th></tr></thead>
+      <tbody>
+        <% career.forEach(function (r) { %>
+          <tr><th scope="row"><%= r.label %></th><td><%= r.mat %></td><td><%= r.runs %></td><td><%= r.hs %></td><td><%= r.avg %></td></tr>
+        <% }); %>
+      </tbody>
+    </table>
+    <p class="key"><b>MAT</b> days played · <b>RUNS</b> tasks finished · <b>HS</b> most tasks in one day · <b>AVG</b> tasks per day played</p>
+  </section>
+
+  <h2>Personal details</h2>
+  <section class="grid">
+    <% tiles.forEach(function (tile, i) { %>
+      <div class="card glass lift rise" style="--i:<%= i + 6 %>">
+        <div class="ico" aria-hidden="true"><%= tile[0] %></div>
+        <div class="label"><%= tile[1] %></div>
+        <div class="value <%= tile[2] ? '' : 'none' %>"><%= tile[2] || 'Not added yet' %></div>
+      </div>
+    <% }); %>
+  </section>
+
+  <details>
+    <summary class="pill">✏️ Edit my details</summary>
+    <form method="POST" action="/profile" class="glass">
+      <label>Phone<input name="phone" type="tel" maxlength="20" autocomplete="tel" value="<%= user.phone || '' %>"></label>
+      <label>Blood group
+        <select name="bloodGroup">
+          <option value="">Not added</option>
+          <% BLOOD_GROUPS.forEach(function (g) { %><option <%= user.bloodGroup === g ? 'selected' : '' %>><%= g %></option><% }); %>
+        </select>
+      </label>
+      <label>Birthday<input name="birthday" type="date" value="<%= user.birthday || '' %>"></label>
+      <label>Emergency contact name<input name="emergencyName" maxlength="60" value="<%= user.emergencyName || '' %>"></label>
+      <label>Emergency contact phone<input name="emergencyPhone" type="tel" maxlength="20" value="<%= user.emergencyPhone || '' %>"></label>
+      <label class="wide">Address<textarea name="address" rows="2" maxlength="200"><%= user.address || '' %></textarea></label>
+      <button class="pill save" type="submit">Save details</button>
+    </form>
+  </details>
+</div>
+<script>
+  // The big numbers roll up from 0, like a scoreboard.
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.querySelectorAll('[data-count]').forEach(function (el) {
+      var end = Number(el.textContent) || 0, start = null;
+      el.textContent = '0';
+      setTimeout(function () {
+        requestAnimationFrame(function step(now) {
+          start = start || now;
+          var p = Math.min((now - start) / 900, 1);
+          el.textContent = Math.round(end * p);
+          if (p < 1) requestAnimationFrame(step);
+        });
+      }, 800);
+    });
+  }
+</script>
+</body>
+</html>

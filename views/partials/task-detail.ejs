@@ -19,7 +19,8 @@
   var checkDone = t.checklist.filter(function (c) { return c.done; }).length;
   var WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 %>
-<div class="overlay open" id="taskOverlay">
+<%# mousedown, not click: dragging a text selection out of the panel must not close it %>
+<div class="overlay open" id="taskOverlay" onmousedown="if (event.target === this) location.href = this.querySelector('.close-btn').href">
   <div class="detail-panel r-<%= t.recurrence || 'none' %>">
     <div class="detail-head">
       <div class="detail-head-top">

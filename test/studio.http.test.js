@@ -1174,3 +1174,23 @@ test('admin deactivates a user: logged out at once, still listed, and can be act
   assert.equal(u.deactivated, false);
   await new Client().login(U.other);
 });
+
+test('My Profile: each person fills in their own details; bad values are dropped; it needs a login', async () => {
+  assert.equal((await new Client().get('/profile')).location, '/login');
+  const c = new Client();
+  await c.login(U.other);
+  assert.match((await c.get('/employee/dashboard')).text, /data-profile-link/);
+  const saved = await c.post('/profile', { phone: ' 98765 43210 ', bloodGroup: 'O+', birthday: '1995-04-12', emergencyName: '<b>Mum</b>', emergencyPhone: '12345', address: 'Surat' });
+  assert.equal(saved.location, '/profile?saved=1');
+  const page = await c.get('/profile');
+  assert.equal(page.status, 200);
+  assert.match(page.text, /O\+/);
+  assert.match(page.text, /98765 43210/);
+  assert.match(page.text, /All time<\/th><td>\d+<\/td>/, "career stats table");
+  assert.match(page.text, /&lt;b&gt;Mum/);
+  await c.post('/profile', { bloodGroup: 'Z+', birthday: 'soon' });
+  const u = readDb().users.find((x) => x.email === U.other.email);
+  assert.equal(u.bloodGroup, '');
+  assert.equal(u.birthday, '');
+  assert.equal(u.role, 'employee');
+});
