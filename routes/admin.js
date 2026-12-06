@@ -96,7 +96,7 @@ router.get('/tasks', (req, res) => {
 
   res.render('admin-tasks', {
     crumb: 'All Tasks', heading: 'All Tasks',
-    filters, pageUrl: pageUrl(req), employees, filtered,
+    filters, pageUrl: pageUrl(req), employees, filtered, todayIso: today,
     detailTask: openTask(req, db, today),
     showSearch: true, showFilters: true, showCreateButton: true, searchPlaceholder: 'Search tasks...'
   });
@@ -111,7 +111,7 @@ router.get('/my-tasks', (req, res) => {
 
   res.render('admin-my-tasks', {
     crumb: 'My Tasks', heading: 'My Tasks',
-    filters, pageUrl: pageUrl(req), filtered,
+    filters, pageUrl: pageUrl(req), filtered, todayIso: today,
     groups: T.groupByRecurrence(filtered),
     detailTask: openTask(req, db, today),
     showSearch: true, searchPlaceholder: 'Search my tasks...', showCreateButton: true

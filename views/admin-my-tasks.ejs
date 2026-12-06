@@ -8,17 +8,14 @@
     </div>
   </div>
 
-  <div class="list-card">
-    <div class="list-card-head section-card-head">
-      <h2>Assigned to Me <span class="tag-count"><%= filtered.length %></span></h2>
-      <%- include('partials/view-toggle', { basePath: '/admin/my-tasks' }) %>
-    </div>
-    <% if (filters.view === 'kanban') { %>
+  <div class="tk-viewbar"><%- include('partials/view-toggle', { basePath: '/admin/my-tasks' }) %></div>
+  <% if (filters.view === 'kanban') { %>
+    <div class="list-card">
       <%- include('partials/kanban', { tasks: filtered, showAssignee: false, pageUrl: pageUrl }) %>
-    <% } else { %>
-      <%- include('partials/task-groups', { groups: groups, pageUrl: pageUrl }) %>
-    <% } %>
-  </div>
+    </div>
+  <% } else { %>
+    <%- include('partials/tk-piles', { tasks: filtered, todayIso: todayIso, pageUrl: pageUrl }) %>
+  <% } %>
 </div>
 <%- include('partials/task-modal') %>
 <%- include('partials/task-detail') %>

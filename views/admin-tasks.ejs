@@ -8,17 +8,14 @@
     </div>
   </div>
 
-  <div class="list-card">
-    <div class="list-card-head section-card-head">
-      <h2>Task List <span class="tag-count"><%= filtered.length %></span></h2>
-      <%- include('partials/view-toggle', { basePath: '/admin/tasks' }) %>
-    </div>
-    <% if (filters.view === 'kanban') { %>
+  <div class="tk-viewbar"><%- include('partials/view-toggle', { basePath: '/admin/tasks' }) %></div>
+  <% if (filters.view === 'kanban') { %>
+    <div class="list-card">
       <%- include('partials/kanban', { tasks: filtered, showAssignee: true, pageUrl: pageUrl }) %>
-    <% } else { %>
-      <%- include('partials/task-table', { tasks: filtered, showAssignee: true, showDelete: true, pageUrl: pageUrl, emptyTitle: 'Koi task nahi mila' }) %>
-    <% } %>
-  </div>
+    </div>
+  <% } else { %>
+    <%- include('partials/tk-piles', { tasks: filtered, todayIso: todayIso, pageUrl: pageUrl, showAssignee: true, showDelete: true, watchOnly: true }) %>
+  <% } %>
 </div>
 <%- include('partials/task-detail') %>
 <%- include('partials/task-modal') %>

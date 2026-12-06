@@ -1,0 +1,68 @@
+<%# Task cards in four coloured piles. Needs: tasks (decorated), todayIso, pageUrl.
+    Optional: showAssignee, showDelete (admin), watchOnly (looking at other people's tasks: no Done button). %>
+<%
+  // Four clear piles. Pending = needs work now (late, due today, already running or started).
+  // Planned = not started and not due yet. In review = sent to the admin. Completed = finished.
+  var pileOf = function (t) {
+    if (t.status === 'completed') return 'done';
+    if (t.status === 'review') return 'review';
+    var startsLater = (t.multiDay || t.recurrence === 'daily') ? t.startDate > todayIso : t.dueDate > todayIso;
+    return t.status === 'todo' && startsLater ? 'planned' : 'pending';
+  };
+  var late = function (t) { return t.overdue && t.status !== 'review'; };
+  var piles = [
+    { key: 'pending', label: 'Pending', icon: '⏳', hint: 'Do these now', empty: 'Nothing pending. Great work!' },
+    { key: 'planned', label: 'Planned', icon: '📅', hint: 'Coming up later', empty: 'Nothing planned yet.' },
+    { key: 'review', label: 'In review', icon: '👀', hint: 'Waiting for admin', empty: '' },
+    { key: 'done', label: 'Completed', icon: '✅', hint: 'Finished', empty: 'Nothing completed yet.' }
+  ];
+  piles.forEach(function (p) {
+    p.tasks = tasks.filter(function (t) { return pileOf(t) === p.key; }).sort(function (a, b) {
+      // Late work first, then by due date; finished work newest first.
+      if (p.key === 'done') return (b.completedAt || '').localeCompare(a.completedAt || '');
+      return (late(b) ? 1 : 0) - (late(a) ? 1 : 0) || (a.dueDate || '').localeCompare(b.dueDate || '');
+    });
+  });
+  // "In review" only appears when something is waiting.
+  piles = piles.filter(function (p) { return p.key !== 'review' || p.tasks.length; });
+%>
+<div class="tk-chips" role="group" aria-label="Show">
+  <button type="button" class="tk-chip all" data-tk-filter="all" aria-pressed="true">All <b><%= tasks.length %></b></button>
+  <% piles.forEach(function (p) { %>
+    <button type="button" class="tk-chip <%= p.key %>" data-tk-filter="<%= p.key %>" aria-pressed="false"><%= p.icon %> <%= p.label %> <b><%= p.tasks.length %></b></button>
+  <% }) %>
+</div>
+
+<% piles.forEach(function (p) { %>
+  <section class="tk-pile <%= p.key %>" data-tk-pile="<%= p.key %>">
+    <div class="tk-pile-head">
+      <span class="tk-pile-icon" aria-hidden="true"><%= p.icon %></span>
+      <h2><%= p.label %></h2>
+      <span class="tk-pile-count"><%= p.tasks.length %></span>
+      <span class="tk-pile-hint"><%= p.hint %></span>
+    </div>
+    <% if (!p.tasks.length) { %>
+      <div class="tk-pile-empty"><%= p.empty %></div>
+    <% } else { %>
+      <div class="tk-grid">
+        <% p.tasks.forEach(function (t) { %>
+          <%- include('tk-card', { t: t, pile: p.key, pageUrl: pageUrl, showAssignee: locals.showAssignee, showDelete: locals.showDelete, watchOnly: locals.watchOnly }) %>
+        <% }) %>
+      </div>
+    <% } %>
+  </section>
+<% }) %>
+<script>
+  // Chips: "All" shows every pile; any other chip shows just that pile.
+  (function () {
+    var chips = document.querySelectorAll('[data-tk-filter]');
+    var piles = document.querySelectorAll('[data-tk-pile]');
+    chips.forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        var key = chip.getAttribute('data-tk-filter');
+        piles.forEach(function (p) { p.hidden = key !== 'all' && p.getAttribute('data-tk-pile') !== key; });
+        chips.forEach(function (c) { c.setAttribute('aria-pressed', String(c === chip)); });
+      });
+    });
+  })();
+</script>
