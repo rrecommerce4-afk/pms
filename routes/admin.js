@@ -487,7 +487,8 @@ function setPhoto(user, file) {
 router.get('/settings', (req, res) => {
   const db = load();
   const tab = req.query.tab === 'departments' ? 'departments' : 'employees';
-  const users = db.users.filter((u) => u.active);
+  // Deactivated accounts stay listed so they can be switched back on; removed ones do not.
+  const users = db.users.filter((u) => u.active || u.deactivated);
   const departments = db.departments || [];
 
   res.render('admin-settings', {
@@ -602,7 +603,30 @@ router.post('/settings/employees/:id/delete', (req, res) => {
   }
 
   user.active = false;
+  user.deactivated = false;
   logActivity(db, `<b>${T.escapeHtml(req.session.name)}</b> removed ${T.escapeHtml(user.name)} from the team`);
+  save(db);
+  res.redirect('/admin/settings');
+});
+
+// Deactivate = cannot log in or be given new tasks, but keeps their tasks and can be switched back on.
+router.post('/settings/employees/:id/toggle-active', (req, res) => {
+  const db = load();
+  const targetId = Number(req.params.id);
+  const user = db.users.find((u) => u.id === targetId && (u.active || u.deactivated));
+
+  if (!user) return res.redirect('/admin/settings');
+  if (targetId === req.session.userId) {
+    return res.redirect(settingsRedirect('employees', 'You cannot deactivate your own account.'));
+  }
+  if (user.active && user.role === 'admin') {
+    const activeAdmins = db.users.filter((u) => u.role === 'admin' && u.active);
+    if (activeAdmins.length <= 1) return res.redirect(settingsRedirect('employees', 'At least one admin must remain.'));
+  }
+
+  user.deactivated = user.active;
+  user.active = !user.active;
+  logActivity(db, `<b>${T.escapeHtml(req.session.name)}</b> ${user.active ? 'activated' : 'deactivated'} ${T.escapeHtml(user.name)}`);
   save(db);
   res.redirect('/admin/settings');
 });

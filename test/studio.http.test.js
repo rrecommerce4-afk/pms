@@ -1156,3 +1156,21 @@ test('every Studio screen renders for each role without server errors', async ()
   }
   assert.equal(server.stderrText, '', 'no server errors logged');
 });
+
+test('admin deactivates a user: logged out at once, still listed, and can be activated again', async () => {
+  const admin = new Client(); await admin.login(U.admin);
+  const other = new Client(); await other.login(U.other);
+  const toggle = () => admin.post(`/admin/settings/employees/${U.other.id}/toggle-active`, {});
+
+  assert.match((await admin.post(`/admin/settings/employees/${U.admin.id}/toggle-active`, {})).location, /error=/, 'not your own account');
+  assert.equal((await toggle()).status, 302);
+  assert.equal((await other.get('/employee/dashboard')).location, '/login', 'open session ended');
+  assert.equal((await new Client().post('/login', { email: U.other.email, password: PW })).status, 200, 'login refused');
+  assert.match((await admin.get('/admin/settings')).text, /Other Employee<span class="head-badge"[^>]*>Inactive/);
+
+  await toggle();
+  const u = readDb().users.find((x) => x.id === U.other.id);
+  assert.equal(u.active, true);
+  assert.equal(u.deactivated, false);
+  await new Client().login(U.other);
+});

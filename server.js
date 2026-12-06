@@ -64,7 +64,9 @@ app.use((req, res, next) => {
   if (req.session.userId) {
     const db = load();
     const user = db.users.find((u) => u.id === req.session.userId);
-    if (user) req.session.name = user.name;
+    // A deactivated or removed account is logged out on its next click, not when the session expires.
+    if (!user || !user.active) return req.session.destroy(() => res.redirect('/login'));
+    req.session.name = user.name;
     const studio = getStudio(db);
     const actor = user ? resolveActor(studio, user) : null;
     res.locals.studioAccess = !!(actor && actor.canView && (actor.isManager || studio.settings.teamAccess));
