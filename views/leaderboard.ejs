@@ -1,0 +1,37 @@
+<%- include('partials/header') %>
+<%
+  var initialsOf = function (name) { return name.trim().split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase(); };
+  var medals = ['🥇', '🥈', '🥉'];
+%>
+<div class="container container-wide">
+  <div class="page-head">
+    <div>
+      <div class="eyebrow-date">TEAM</div>
+      <h1>Leaderboard</h1>
+      <p>Ranked by streak (working days in a row with a task finished). Equal streaks: more tasks done this month comes first.</p>
+    </div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-scroll"><table aria-label="Leaderboard">
+      <thead><tr><th>Rank</th><th>Name</th><th>🔥 Streak</th><th>Done this month</th><th>Done all time</th></tr></thead>
+      <tbody>
+        <% rows.forEach(function (r, i) { var me = r.person.id === userId; %>
+          <tr<% if (me) { %> style="background:var(--primary-soft);" aria-current="true"<% } %>>
+            <%# A medal only for someone who has finished something %>
+            <td><span class="ds-rank">#<%= i + 1 %></span> <%= i < 3 && r.total ? medals[i] : '' %></td>
+            <td><div class="name-cell">
+              <span class="ds-avatar"<% if (r.person.photo) { %> style="background-image:url('<%= r.person.photo %>');"<% } %>><%= r.person.photo ? '' : initialsOf(r.person.name) %></span>
+              <b><%= r.person.name %></b><% if (me) { %> <span class="tag-count">You</span><% } %>
+            </div></td>
+            <td><b><%= r.streak %></b> <%= r.streak === 1 ? 'day' : 'days' %></td>
+            <td><b><%= r.month %></b></td>
+            <td><b><%= r.total %></b></td>
+          </tr>
+        <% }) %>
+        <% if (!rows.length) { %><tr class="empty-row"><td colspan="5">No team members yet.</td></tr><% } %>
+      </tbody>
+    </table></div>
+  </div>
+</div>
+<%- include('partials/footer') %>

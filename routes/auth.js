@@ -34,6 +34,18 @@ router.post('/logout', (req, res) => {
   req.session.destroy(() => res.redirect('/login'));
 });
 
+// Leaderboard: everyone who gets tasks (team members and admins), open to every logged-in user.
+router.get('/leaderboard', requireLogin, (req, res) => {
+  const db = load();
+  const user = db.users.find((u) => u.id === req.session.userId);
+  if (!user) return res.redirect('/login');
+  require('./social').sidebarLocals(res, db, user); // required here: social.js is loaded after this file
+  res.render('leaderboard', {
+    crumb: 'Leaderboard',
+    rows: T.leaderboard(db.tasks, db.users.filter((u) => u.active && u.role !== 'viewer'), todayStr(), (id) => T.streakOffDays(db, id))
+  });
+});
+
 // My Profile: a page with its own look, opened from the sidebar by the full-screen "warp" intro.
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 const PROFILE_TEXT = { phone: 20, emergencyName: 60, emergencyPhone: 20, address: 200 };

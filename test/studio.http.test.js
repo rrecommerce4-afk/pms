@@ -1168,6 +1168,21 @@ test('every Studio screen renders for each role without server errors', async ()
   assert.equal(server.stderrText, '', 'no server errors logged');
 });
 
+test('Leaderboard: every role opens it from the menu; it lists team members and admins, not viewers', async () => {
+  for (const [who, home] of [['admin', '/admin/dashboard'], ['bansi', '/employee/dashboard'], ['viewer', '/viewer/dashboard']]) {
+    const c = new Client(); await c.login(U[who]);
+    assert.match((await c.get(home)).text, /href="\/leaderboard"/, who + ': menu link');
+    const page = await c.get('/leaderboard');
+    assert.equal(page.status, 200, who);
+    assert.doesNotMatch(page.text, /ReferenceError|TypeError|is not defined/, who);
+    assert.match(page.text, /<b>Bansi<\/b>/, who);
+    assert.match(page.text, /<b>Test Admin<\/b>/, who);
+    assert.doesNotMatch(page.text, /<b>Test Viewer<\/b>/, who);
+    assert.equal((page.text.match(/class="tag-count">You</g) || []).length, who === 'viewer' ? 0 : 1, who + ': own row marked');
+  }
+  assert.equal((await new Client().get('/leaderboard')).location, '/login');
+});
+
 test('admin deactivates a user: logged out at once, still listed, and can be activated again', async () => {
   const admin = new Client(); await admin.login(U.admin);
   const other = new Client(); await other.login(U.other);

@@ -1525,3 +1525,4 @@ sheet.post('/:id', (req, res) => {
 
 module.exports = router;
 module.exports.sheet = sheet;
+module.exports.sidebarLocals = sidebarLocals;
