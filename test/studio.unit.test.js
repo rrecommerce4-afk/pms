@@ -68,6 +68,24 @@ test('actor resolution comes from the PMS user, not client input', () => {
   assert.equal(P.resolveActor(fixture().studio, { id: 11, name: 'Bansi', role: 'employee', active: false }), null);
 });
 
+test('Content Sheet: a shared team member edits only their page-team pages', () => {
+  const { studio, users, actor } = fixture();
+  studio.contentSheet = { rows: [], nextId: 1, viewers: [] }; // the app gets this from Store.getStudio
+  const pages = (id) => { const u = users.find((x) => x.id === id); return P.sheetEditPages(studio, u, actor(id)); };
+  assert.deepEqual(pages(1), C.PAGE_IDS, 'admin: every page, shared or not');
+  assert.deepEqual(pages(11), [], 'not shared: no editing');
+  studio.contentSheet.viewers = [11, 15, 20, 21];
+  assert.deepEqual(pages(11), ['product', 'farma']);
+  assert.deepEqual(pages(15), ['stencil'], 'view-only Studio members still fill their own page');
+  assert.deepEqual(pages(20), [], 'a PMS viewer never edits');
+  assert.deepEqual(pages(21), C.PAGE_IDS, 'no roster slot: no page team to go by');
+  studio.settings.pageTeams = { product: ['krutik'], farma: ['vishnu'], stencil: ['bansi'], butterpaper: ['bansi'] };
+  assert.deepEqual(pages(11), ['stencil', 'butterpaper'], 'follows the saved page teams');
+  // Slot not linked yet: the first name still decides, so the rule cannot be skipped by an unlinked slot.
+  studio.members.find((m) => m.key === 'bansi').userId = null;
+  assert.deepEqual(P.sheetEditPages(studio, { id: 11, name: 'Bansi Sondagar', role: 'employee', active: true }, actor(11)), ['stencil', 'butterpaper']);
+});
+
 test('"Can create reels": allowed members create for their own pages only; view-only never', () => {
   const { studio, ctx } = fixture();
   const bansi = studio.members.find((m) => m.key === 'bansi');

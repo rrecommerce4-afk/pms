@@ -1082,6 +1082,17 @@ test('Content Sheet: admin adds, edits and deletes rows; published link locks; o
   await admin.post('/content-sheet/access', { _csrf: admin.token, viewers: [String(U.dhara.id)] });
   await dhara.post('/content-sheet/' + rows[1].id, { _csrf: dhara.token, name: 'Festival post', publishDate: '2026-10-27', shootStatus: 'Done' });
   assert.equal(studio().contentSheet.rows[1].edits.shootStatus.by, U.dhara.id);
+  // Dhara is on the Stencil page team, not Product: Product is view-only for her, by every route.
+  assert.match((await dhara.get('/content-sheet?page=stencil&month=2026-10')).text, /\+ Add row/);
+  assert.match((await dhara.get('/content-sheet')).text, /class="tab-btn active" href="[^"]*page=stencil/, 'opens on her own page');
+  assert.doesNotMatch((await dhara.get('/content-sheet?page=product&month=2026-10')).text, /\+ Add row|id="sheet-save"/);
+  const productBefore = JSON.stringify(studio().contentSheet.rows[0]);
+  assert.equal((await dhara.post('/content-sheet/' + rows[0].id, { _csrf: dhara.token, name: 'Hacked', publishDate: '2026-10-25' })).status, 403);
+  assert.equal((await dhara.post('/content-sheet', { _csrf: dhara.token, pageId: 'product', publishDate: '2026-10-26', name: 'Hacked' })).status, 403);
+  assert.equal((await dhara.post('/content-sheet/save', { _csrf: dhara.token, pageId: 'product', month: '2026-10', [`r${rows[0].id}.name`]: 'Hacked' })).status, 403);
+  // A Product row id sent through her own Stencil page is not changed either.
+  await dhara.post('/content-sheet/save', { _csrf: dhara.token, pageId: 'stencil', month: '2026-10', [`r${rows[0].id}.name`]: 'Hacked' });
+  assert.equal(JSON.stringify(studio().contentSheet.rows[0]), productBefore);
   const board2 = (await admin.get('/content-sheet?view=board&month=2026-10')).text;
   assert.doesNotMatch(board2, new RegExp('<b>' + U.dhara.name + '</b>|<small>' + U.dhara.name + '</small>'));
   assert.match(board2, /<b>Everyone<\/b><span>2<\/span>/);

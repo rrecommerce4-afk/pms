@@ -1242,10 +1242,12 @@ sheet.use((req, res, next) => {
   if (!ctx.user || !ctx.user.active) return req.session.destroy(() => res.redirect('/login'));
   sidebarLocals(res, ctx.db, ctx.user);
   if (!P.canSeeSheet(ctx.studio, ctx.user, ctx.actor)) return forbidden(res, 'The Content Sheet has not been shared with you. Ask an admin.');
-  // Admins do everything; users the sheet is shared with (except PMS viewers) add and edit rows.
+  // Admins do everything; users the sheet is shared with (except PMS viewers) add and edit rows,
+  // on their own page-team pages only (each handler checks the page, see offPage).
   // Deleting rows and changing who can see the sheet stay admin-only.
   const admin = !!(ctx.actor && ctx.actor.isManager);
-  const canEdit = admin || (ctx.user.role !== 'viewer' && ctx.studio.contentSheet.viewers.includes(ctx.user.id));
+  const editPages = P.sheetEditPages(ctx.studio, ctx.user, ctx.actor);
+  const canEdit = editPages.length > 0;
   if (req.method === 'POST') {
     if (!csrfOk(req)) return forbidden(res, 'This form has expired or did not come from the PMS. Reload the page and try again.');
     const adminOnly = req.body.remove === '1';
@@ -1254,10 +1256,18 @@ sheet.use((req, res, next) => {
   if (!req.session.studioCsrf) req.session.studioCsrf = crypto.randomBytes(24).toString('hex');
   req.sm = ctx;
   res.locals.V = V;
-  res.locals.sheet = { can: canEdit, admin, csrf: req.session.studioCsrf, flash: req.session.studioFlash || null };
+  // canPage: an admin also passes for a row left on a page that no longer exists, so it can still be deleted.
+  res.locals.sheet = { can: canEdit, canPage: (p) => admin || editPages.includes(p), editPages, admin, csrf: req.session.studioCsrf, flash: req.session.studioFlash || null };
   delete req.session.studioFlash;
   next();
 });
+
+// Refuses a change to a page the user is not on the team of. True when the request was answered.
+function offPage(res, pageId) {
+  if (res.locals.sheet.canPage(pageId)) return false;
+  forbidden(res, 'You can only add or change rows on your own pages of the Content Sheet.');
+  return true;
+}
 
 // `drafts` and `rowErrors` (keyed like the Save fields, see below) redraw a refused Save with what was typed.
 function renderSheet(req, res, pageId, month, drafts = {}, rowErrors = {}) {
@@ -1283,7 +1293,8 @@ function renderSheet(req, res, pageId, month, drafts = {}, rowErrors = {}) {
 }
 
 sheet.get('/', (req, res) => {
-  const pageId = SHEET_PAGES.includes(req.query.page) ? req.query.page : SHEET_PAGES[0];
+  // No page asked for: open on the first page the user can edit.
+  const pageId = SHEET_PAGES.includes(req.query.page) ? req.query.page : SHEET_PAGES.find((p) => res.locals.sheet.editPages.includes(p)) || SHEET_PAGES[0];
   const now = new Date();
   const month = monthOf(req.query.month) || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const [y, m] = month.split('-').map(Number);
@@ -1423,6 +1434,7 @@ sheet.post('/save', (req, res) => {
   const pageId = req.body.pageId;
   const month = monthOf(req.body.month);
   if (!SHEET_PAGES.includes(pageId) || !month) { flash(req, 'error', 'Reload the sheet and try again.'); return res.redirect(303, '/content-sheet'); }
+  if (offPage(res, pageId)) return;
   const posted = new Map();
   for (const [name, value] of Object.entries(req.body)) {
     const m = /^(r\d+|d\d{4}-\d{2}-\d{2})\.(\w+)$/.exec(name);
@@ -1443,7 +1455,8 @@ sheet.post('/save', (req, res) => {
       else if (sheetRowHasContent(parsed.row) && !ctx.studio.contentSheet.rows.some((r) => r.pageId === pageId && SHEET_FIELDS.every((k) => String(r[k] || '') === String(parsed.row[k] || '')))) creates.push(parsed.row);
       continue;
     }
-    const row = ctx.studio.contentSheet.rows.find((r) => r.id === Number(key.slice(1)));
+    // Only rows of the page being saved: a row id from another page cannot be changed through this one.
+    const row = ctx.studio.contentSheet.rows.find((r) => r.id === Number(key.slice(1)) && r.pageId === pageId);
     if (!row) { refuse(key, null, 'A row you edited was deleted by someone else, so your changes to it were dropped.'); continue; }
     // Only an old open tab can still send a locked row; it is left exactly as it is.
     if (row.lockedAt) { lockedSkipped++; continue; }
@@ -1478,6 +1491,7 @@ sheet.post('/save', (req, res) => {
 
 sheet.post('/', (req, res) => {
   if (!SHEET_PAGES.includes(req.body.pageId)) { flash(req, 'error', 'Pick an Instagram page.'); return res.redirect(303, '/content-sheet'); }
+  if (offPage(res, req.body.pageId)) return;
   const parsed = parseSheetRow(req.body);
   if (parsed.error) { flash(req, 'error', parsed.error); return res.redirect(303, backTo(req.body)); }
   if (!sheetRowHasContent(parsed.row)) { flash(req, 'error', 'Fill in at least one cell before saving.'); return res.redirect(303, backTo(req.body)); }
@@ -1492,6 +1506,7 @@ sheet.post('/:id', (req, res) => {
   const ctx = req.sm;
   const row = ctx.studio.contentSheet.rows.find((r) => String(r.id) === req.params.id);
   if (!row) return res.status(404).render('social/not-found', { crumb: 'Content Sheet', what: 'Row', back: '/content-sheet' });
+  if (offPage(res, row.pageId)) return;
   const back = sheetUrl(row.pageId, (row.publishDate || '').slice(0, 7));
   if (req.body.remove === '1') {
     ctx.studio.contentSheet.rows = ctx.studio.contentSheet.rows.filter((r) => r !== row);

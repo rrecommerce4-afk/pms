@@ -1,6 +1,6 @@
 <%- include('../partials/header') %>
 <%
-  var can = sheet.can;
+  var can = sheet.canPage(pageId); // editing is per page: a team member edits only their own pages
   // "1 Oct Thu": day and month first, weekday after.
   var fmt = function (d) { if (!d) return ''; var p = d.split('-'); return V.fmtDate(d, 'short') + ' ' + new Date(+p[0], p[1] - 1, +p[2]).toLocaleDateString('en-GB', { weekday: 'short' }); };
   var tone = { Yes: 'green', No: 'red', Done: 'green', Published: 'green', 'In Progress': 'blue', Scheduled: 'sky', Pending: 'amber' };
@@ -33,7 +33,7 @@
 <div class="container container-wide sm">
   <div class="sm-sheet-head">
     <h1>Content Sheet</h1>
-    <p><%= can ? 'Fill in rows, then click Save once.' : 'View only.' %> Initials show who wrote a cell (hover for name and time). A Published post's link locks.</p>
+    <p><%= can ? 'Fill in rows, then click Save once.' : sheet.can ? 'View only: this is not one of your pages.' : 'View only.' %> Initials show who wrote a cell (hover for name and time). A Published post's link locks.</p>
   </div>
   <% if (sheet.flash) { %><div class="sm-flash <%= sheet.flash.type %>" role="status"><%= sheet.flash.text %></div><% } %>
 
@@ -110,7 +110,7 @@
   <% if (sheet.admin) { %>
     <details class="list-card sm-section" style="padding:16px 20px" id="share" <%= viewers.length ? '' : 'open' %>>
       <summary><b>Who can see this sheet</b> · <%= viewers.length %> shared</summary>
-      <p class="sm-muted">Ticked people get a Content Sheet link in their menu and can add rows and edit them (PMS viewers can only view). Only admins can delete rows or change this list. This does not give them Social Media Studio access.</p>
+      <p class="sm-muted">Ticked people get a Content Sheet link in their menu and can add rows and edit them (PMS viewers can only view). A Studio team member edits only the pages ticked for them under Page team assignments; the other pages are view-only. Only admins can delete rows or change this list. This does not give them Social Media Studio access.</p>
       <form method="POST" action="/content-sheet/access">
         <input type="hidden" name="_csrf" value="<%= sheet.csrf %>">
         <div class="sm-share-list">
