@@ -35,8 +35,6 @@
   .wall i:nth-child(1) { width: 46vw; height: 46vw; left: -10vw; top: -12vw; background: var(--blue); }
   .wall i:nth-child(2) { width: 40vw; height: 40vw; right: -8vw; top: 12vh; background: #8ecae6; opacity: .75; animation-duration: 21s; animation-direction: alternate-reverse; }
   .wall i:nth-child(3) { width: 38vw; height: 38vw; left: 28vw; bottom: -18vw; background: #5fa8d3; opacity: .7; animation-duration: 25s; }
-  /* The person's photo stands in the wallpaper on the right, behind the glass. Made for a PNG with a transparent background. */
-  .wall img { position: absolute; right: 0; bottom: 0; height: 92vh; max-width: 48vw; object-fit: contain; object-position: bottom right; filter: drop-shadow(0 14px 30px rgba(0,26,41,.5)); }
   @keyframes drift { to { transform: translate(7vw, 6vh) scale(1.18); } }
 
   /* Frosted glass: see-through, blurred, with a bright edge on top like a real pane. */
@@ -69,6 +67,10 @@
   .eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: var(--soft); }
   h1 { font-size: clamp(36px, 6.4vw, 76px); font-weight: 800; line-height: 1.02; letter-spacing: -.03em; margin: 6px 0 14px; overflow-wrap: anywhere; }
   .who { min-width: 0; }
+  /* The person's photo, head and shoulders, on the right of the card behind the name. Made for a PNG with a transparent background. */
+  .hero { position: relative; overflow: hidden; }
+  .hero > :not(.cutout) { position: relative; z-index: 1; }
+  .cutout { position: absolute; right: 24px; top: 6%; height: 190%; max-width: 46%; object-fit: contain; object-position: top right; pointer-events: none; }
   .xp { margin-top: 16px; font-size: 14px; color: var(--soft); }
 
   h2 { font-size: 13px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--soft); margin: 30px 6px 12px; }
@@ -114,6 +116,7 @@
   @media (max-width: 820px) {
     .hero { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 26px 20px; }
     .ring { width: 150px; height: 150px; }
+    .cutout { opacity: .35; }
     .widgets, .grid { grid-template-columns: 1fr 1fr; }
     .blood { grid-column: 1 / -1; }
     form { grid-template-columns: 1fr; }
@@ -123,7 +126,7 @@
 </style>
 </head>
 <body>
-<div class="wall" aria-hidden="true"><i></i><i></i><i></i><% if (user.photo) { %><img src="<%= user.photo %>" alt=""><% } %></div>
+<div class="wall" aria-hidden="true"><i></i><i></i><i></i></div>
 <div class="wrap">
   <div class="bar glass">
     <a class="pill" href="<%= backUrl %>">‹ Back to work</a>
@@ -143,6 +146,7 @@
       <span class="pill" style="cursor:default"><%= roleText %></span>
       <div class="xp">XP <%= xp %> / 5 · <%= 5 - xp %> more task<%= 5 - xp === 1 ? '' : 's' %> to level <%= level + 1 %></div>
     </div>
+    <% if (user.photo) { %><img class="cutout" src="<%= user.photo %>" alt=""><% } %>
   </section>
 
   <section class="widgets">
