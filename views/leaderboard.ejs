@@ -1,37 +1,75 @@
 <%- include('partials/header') %>
 <%
   var initialsOf = function (name) { return name.trim().split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase(); };
-  var medals = ['🥇', '🥈', '🥉'];
+  var avatar = function (p) {
+    return '<span class="lb-avatar"' + (p.photo ? ' style="background-image:url(\'' + encodeURI(p.photo) + '\');"' : '') + ' aria-hidden="true">' + (p.photo ? '' : initialsOf(p.name)) + '</span>';
+  };
+  var days = function (n) { return n + (n === 1 ? ' day' : ' days'); };
+  rows.forEach(function (r, i) { r.rank = i + 1; });
+  // The podium is only for people who have finished something; an unearned place stays open.
+  var podium = rows.filter(function (r) { return r.total > 0; }).slice(0, 3);
+  var rest = rows.filter(function (r) { return podium.indexOf(r) === -1; });
+  var mine = rows.filter(function (r) { return r.person.id === userId; })[0];
+  var maxMonth = Math.max.apply(null, rows.map(function (r) { return r.month; }).concat([1]));
+  var metal = ['gold', 'silver', 'bronze'];
+  var youTag = function (r) { return r.person.id === userId ? ' <span class="tag-count">You</span>' : ''; };
 %>
-<div class="container container-wide">
-  <div class="page-head">
-    <div>
-      <div class="eyebrow-date">TEAM</div>
-      <h1>Leaderboard</h1>
-      <p>Ranked by streak (working days in a row with a task finished). Equal streaks: more tasks done this month comes first.</p>
+<div class="container container-wide lb">
+  <section class="lb-hero" aria-label="Top three">
+    <div class="lb-hero-head">
+      <div>
+        <div class="lb-eyebrow">TEAM LEADERBOARD</div>
+        <h1>Who is on fire? 🔥</h1>
+        <p>Finish at least one task every working day to grow your streak. Equal streaks: more tasks done this month wins.</p>
+      </div>
+      <% if (mine) { %>
+        <div class="lb-mine">
+          <span class="lb-mine-rank">#<%= mine.rank %></span>
+          <span><b>Your place</b><small><%= mine.streak ? '🔥 ' + days(mine.streak) + ' streak · ' + mine.month + ' done this month' : 'Finish a task today to start your streak' %></small></span>
+        </div>
+      <% } %>
     </div>
-  </div>
 
-  <div class="table-card">
-    <div class="table-scroll"><table aria-label="Leaderboard">
-      <thead><tr><th>Rank</th><th>Name</th><th>🔥 Streak</th><th>Done this month</th><th>Done all time</th></tr></thead>
-      <tbody>
-        <% rows.forEach(function (r, i) { var me = r.person.id === userId; %>
-          <tr<% if (me) { %> style="background:var(--primary-soft);" aria-current="true"<% } %>>
-            <%# A medal only for someone who has finished something %>
-            <td><span class="ds-rank">#<%= i + 1 %></span> <%= i < 3 && r.total ? medals[i] : '' %></td>
-            <td><div class="name-cell">
-              <span class="ds-avatar"<% if (r.person.photo) { %> style="background-image:url('<%= r.person.photo %>');"<% } %>><%= r.person.photo ? '' : initialsOf(r.person.name) %></span>
-              <b><%= r.person.name %></b><% if (me) { %> <span class="tag-count">You</span><% } %>
-            </div></td>
-            <td><b><%= r.streak %></b> <%= r.streak === 1 ? 'day' : 'days' %></td>
-            <td><b><%= r.month %></b></td>
-            <td><b><%= r.total %></b></td>
-          </tr>
-        <% }) %>
-        <% if (!rows.length) { %><tr class="empty-row"><td colspan="5">No team members yet.</td></tr><% } %>
-      </tbody>
-    </table></div>
-  </div>
+    <%# Shown as 2nd, 1st, 3rd so the winner stands in the middle %>
+    <div class="lb-podium">
+      <% [1, 0, 2].forEach(function (i) { var r = podium[i]; %>
+        <div class="lb-spot <%= metal[i] %><%= r ? '' : ' open' %>" style="--i:<%= i %>">
+          <% if (r) { %>
+            <span class="lb-crown" aria-hidden="true"><%= i === 0 ? '👑' : '' %></span>
+            <%- avatar(r.person) %>
+            <span class="lb-spot-name"><b><%= r.person.name %></b><%- youTag(r) %></span>
+            <span class="lb-flame">🔥 <%= days(r.streak) %></span>
+          <% } else { %>
+            <span class="lb-crown" aria-hidden="true"></span>
+            <span class="lb-avatar lb-avatar-open" aria-hidden="true">?</span>
+            <span class="lb-spot-name">Open place</span>
+            <span class="lb-flame">Finish a task to take it</span>
+          <% } %>
+          <div class="lb-block">
+            <span class="lb-block-rank"><%= i + 1 %></span>
+            <% if (r) { %><span class="lb-block-stat"><b><%= r.month %></b> this month · <b><%= r.total %></b> all time</span><% } %>
+          </div>
+        </div>
+      <% }) %>
+    </div>
+  </section>
+
+  <% if (rest.length) { %>
+    <div class="lb-list" role="list" aria-label="Everyone else">
+      <div class="lb-list-head" aria-hidden="true"><span>Rank</span><span>Name</span><span>Streak</span><span>Done this month</span><span>All time</span></div>
+      <% rest.forEach(function (r, n) { var me = r.person.id === userId; %>
+        <div class="lb-row<%= me ? ' me' : '' %><%= r.total ? '' : ' idle' %>" role="listitem" style="--i:<%= Math.min(n, 12) %>"<% if (me) { %> aria-current="true"<% } %>>
+          <span class="lb-rank">#<%= r.rank %></span>
+          <span class="lb-who"><%- avatar(r.person) %><span><b><%= r.person.name %></b><%- youTag(r) %></span></span>
+          <span class="lb-flame<%= r.streak ? '' : ' cold' %>"><%= r.streak ? '🔥 ' + days(r.streak) : 'No streak yet' %></span>
+          <span class="lb-month">
+            <span class="lb-bar" role="progressbar" aria-valuemin="0" aria-valuemax="<%= maxMonth %>" aria-valuenow="<%= r.month %>" aria-label="<%= r.person.name %>: tasks done this month"><span style="width:<%= Math.round((r.month / maxMonth) * 100) %>%;"></span></span>
+            <b><%= r.month %></b>
+          </span>
+          <span class="lb-total"><b><%= r.total %></b> <small>done</small></span>
+        </div>
+      <% }) %>
+    </div>
+  <% } %>
 </div>
 <%- include('partials/footer') %>
