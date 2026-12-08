@@ -84,6 +84,7 @@ router.post('/profile', requireLogin, (req, res) => {
   if (!user) return res.redirect('/login');
   Object.keys(PROFILE_TEXT).forEach((k) => { user[k] = String(req.body[k] || '').trim().slice(0, PROFILE_TEXT[k]); });
   user.bloodGroup = BLOOD_GROUPS.includes(req.body.bloodGroup) ? req.body.bloodGroup : '';
+  user.gender = ['male', 'female'].includes(req.body.gender) ? req.body.gender : '';
   user.birthday = /^\d{4}-\d{2}-\d{2}$/.test(req.body.birthday || '') ? req.body.birthday : '';
   save(db);
   res.redirect('/profile?saved=1');

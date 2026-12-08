@@ -9,6 +9,7 @@
   var tiles = [
     ['📞', 'Phone', user.phone],
     ['🎂', 'Birthday', birthdayLabel],
+    ['🧑', 'Gender', user.gender === 'male' ? 'Male' : user.gender === 'female' ? 'Female' : ''],
     ['✉️', 'Email', user.email],
     ['🏢', 'Department', user.department],
     ['🆘', 'Emergency contact', [user.emergencyName, user.emergencyPhone].filter(Boolean).join(' · ')],
@@ -67,11 +68,6 @@
   .eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: var(--soft); }
   h1 { font-size: clamp(36px, 6.4vw, 76px); font-weight: 800; line-height: 1.02; letter-spacing: -.03em; margin: 6px 0 14px; overflow-wrap: anywhere; }
   .who { min-width: 0; }
-  /* The person's photo, large on the right, behind the top card, the four tiles and the career table. Made for a PNG with a transparent background. */
-  .wrap { position: relative; }
-  .cutout { position: absolute; z-index: -1; right: 22px; top: 96px; height: 760px; max-width: 46%; object-fit: contain; object-position: top right; pointer-events: none; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
-  /* With a photo the glass stops blurring what is behind it, or the photo would be a smear. The wallpaper is soft already. */
-  .has-photo .glass { -webkit-backdrop-filter: saturate(170%); backdrop-filter: saturate(170%); }
   .xp { margin-top: 16px; font-size: 14px; color: var(--soft); }
 
   h2 { font-size: 13px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--soft); margin: 30px 6px 12px; }
@@ -125,10 +121,9 @@
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } body::after { display: none; } }
 </style>
 </head>
-<body<%- user.photo ? ' class="has-photo"' : '' %>>
+<body>
 <div class="wall" aria-hidden="true"><i></i><i></i><i></i></div>
 <div class="wrap">
-  <% if (user.photo) { %><img class="cutout" src="<%= user.photo %>" alt=""><% } %>
   <div class="bar glass">
     <a class="pill" href="<%= backUrl %>">‹ Back to work</a>
     <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -191,6 +186,13 @@
         <select name="bloodGroup">
           <option value="">Not added</option>
           <% BLOOD_GROUPS.forEach(function (g) { %><option <%= user.bloodGroup === g ? 'selected' : '' %>><%= g %></option><% }); %>
+        </select>
+      </label>
+      <label>Gender
+        <select name="gender">
+          <option value="">Not added</option>
+          <option value="male" <%= user.gender === 'male' ? 'selected' : '' %>>Male</option>
+          <option value="female" <%= user.gender === 'female' ? 'selected' : '' %>>Female</option>
         </select>
       </label>
       <label>Birthday<input name="birthday" type="date" value="<%= user.birthday || '' %>"></label>
