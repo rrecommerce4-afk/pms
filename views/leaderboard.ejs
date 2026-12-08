@@ -7,13 +7,8 @@
   var days = function (n) { return n + (n === 1 ? ' day' : ' days'); };
   rows.forEach(function (r, i) { r.rank = i + 1; });
   // The podium is only for people who have finished something; an unearned place stays open.
-  var top3 = function (g) { return rows.filter(function (r) { return r.total > 0 && (!g || r.person.gender === g); }).slice(0, 3); };
-  // One podium for men and one for women; until somebody picks a gender in My Profile, one podium for all.
-  var podiums = rows.some(function (r) { return r.person.gender; })
-    ? [{ title: '👨 Top 3 men', spots: top3('male') }, { title: '👩 Top 3 women', spots: top3('female') }]
-    : [{ title: '', spots: top3() }];
-  var onPodium = podiums.reduce(function (all, p) { return all.concat(p.spots); }, []);
-  var rest = rows.filter(function (r) { return onPodium.indexOf(r) === -1; });
+  var podium = rows.filter(function (r) { return r.total > 0; }).slice(0, 3);
+  var rest = rows.filter(function (r) { return podium.indexOf(r) === -1; });
   var mine = rows.filter(function (r) { return r.person.id === userId; })[0];
   var maxMonth = Math.max.apply(null, rows.map(function (r) { return r.month; }).concat([1]));
   var metal = ['gold', 'silver', 'bronze'];
@@ -36,10 +31,6 @@
     </div>
 
     <%# Shown as 2nd, 1st, 3rd so the winner stands in the middle %>
-    <div class="lb-podiums">
-    <% podiums.forEach(function (p) { var podium = p.spots; %>
-    <div>
-    <% if (p.title) { %><h2 class="lb-podium-title"><%= p.title %></h2><% } %>
     <div class="lb-podium">
       <% [1, 0, 2].forEach(function (i) { var r = podium[i]; %>
         <div class="lb-spot <%= metal[i] %><%= r ? '' : ' open' %>" style="--i:<%= i %>">
@@ -58,9 +49,6 @@
             <span class="lb-block-rank"><%= i + 1 %></span>          </div>
         </div>
       <% }) %>
-    </div>
-    </div>
-    <% }) %>
     </div>
   </section>
 

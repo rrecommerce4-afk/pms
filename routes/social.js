@@ -1349,7 +1349,8 @@ sheet.get('/', (req, res) => {
     const entries = new Map();
     const entryFor = (pageId, k) => {
       const id = pageId + ':' + k;
-      if (!entries.has(id)) entries.set(id, { person: { key: k, name: nameOf(Number(k)), photo: (req.sm.users.find((u) => u.id === Number(k)) || {}).photo }, page: C.getPage(pageId), rows: [], edited: 0 });
+      const u = req.sm.users.find((x) => x.id === Number(k)) || {};
+      if (!entries.has(id)) entries.set(id, { person: { key: k, name: nameOf(Number(k)), photo: u.photo, gender: u.gender }, page: C.getPage(pageId), rows: [], edited: 0 });
       return entries.get(id);
     };
     const onBoard = (k) => k !== 'none' && !offBoard(Number(k));

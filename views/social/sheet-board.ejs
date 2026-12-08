@@ -58,7 +58,7 @@
         <% podium.forEach(function (s) { %>
           <% if (!s) { %><div></div><% return; } %>
           <a class="sm-podium-item rank-<%= s.rank %>" href="<%= url({ person: s.person.key, page: s.page.id }) %>">
-            <span class="sm-crown" aria-hidden="true">👑</span>
+            <span class="sm-crown" aria-hidden="true"><%= s.person.gender === 'female' ? '👸' : '👑' %></span>
             <span class="sm-avatar"><%- face(s.person) %><em><%= s.rank %></em></span>
             <small class="sm-tv-pagename"><%= s.page.shortName %></small>
             <small><%= s.person.name %></small>
