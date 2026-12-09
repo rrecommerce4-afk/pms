@@ -128,6 +128,22 @@
       <div class="sm-tv-ig-stat" style="--oc:var(--warning)"><strong data-o="unfulfilled">—</strong><p>Waiting to ship (all days)</p></div>
     </div>
   </section>
+  <%# Birthday slide: only on a day someone has a birthday (server.js: birthdays). %>
+  <% if (typeof birthdays !== 'undefined' && birthdays.length) { %>
+  <section class="sm-tv-ig sm-tv-bday" data-tv-slide data-tv-secs="20" hidden aria-label="Birthdays today">
+    <%- include('../partials/confetti', { n: 90, balloons: 12 }) %>
+    <h2>🎉 Birthday Today 🎉</h2>
+    <div class="sm-tv-bday-people">
+      <% birthdays.forEach(function (b) { %>
+        <div class="sm-tv-bday-person">
+          <span class="bday-av"><% if (b.photo) { %><img src="<%= b.photo %>" alt=""><% } else { %><%= String(b.name || '?').trim().split(/\s+/).map(function (p) { return p.charAt(0).toUpperCase(); }).slice(0, 2).join('') %><% } %></span>
+          <b><%= b.name %></b>
+          <span>Happy Birthday! 🎂</span>
+        </div>
+      <% }) %>
+    </div>
+  </section>
+  <% } %>
 </div>
 <script src="/studio.js" defer></script>
 </body>

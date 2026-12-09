@@ -97,4 +97,12 @@ function daysBetween(aIso, bIso) {
   return Math.round((b - a) / 86400000);
 }
 
-module.exports = { greetingWord, topDateStr, firstName, dateBadge, listDateStr, chipDateStr, formatIsoDate, yesterdayStr, addDays, addMonths, daysBetween, dashboardPathForRole };
+// Active people whose saved birthday (YYYY-MM-DD) falls on `today`; a 29 Feb birthday is kept on 28 Feb in other years.
+function birthdaysToday(users, today) {
+  const md = today.slice(5);
+  const leap = new Date(Number(today.slice(0, 4)), 1, 29).getDate() === 29;
+  return users.filter((u) => u.active && /^\d{4}-\d{2}-\d{2}$/.test(u.birthday || '')
+    && (u.birthday.slice(5) === md || (!leap && md === '02-28' && u.birthday.slice(5) === '02-29')));
+}
+
+module.exports = { birthdaysToday, greetingWord, topDateStr, firstName, dateBadge, listDateStr, chipDateStr, formatIsoDate, yesterdayStr, addDays, addMonths, daysBetween, dashboardPathForRole };

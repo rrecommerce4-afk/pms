@@ -1,0 +1,7 @@
+<%# Falling confetti (n pieces) and, when asked, rising balloons. Pure CSS; spread is fixed per index so no script is needed. %>
+<% var colors = ['#fcbf49', '#f77f00', '#ff6fb5', '#7dd3fc', '#a7f3d0', '#ffffff', '#d62828'];
+   var nBalloons = typeof balloons === 'number' ? balloons : 0; %>
+<div class="confetti" aria-hidden="true">
+  <% for (var i = 0; i < n; i++) { var t = 3 + (i % 5) * 0.7; %><i style="--x:<%= (i * 37 + 11) % 100 %>%;--t:<%= t %>s;--d:-<%= ((i * 0.77) % t).toFixed(2) %>s;--c:<%= colors[i % colors.length] %>;--r:<%= 180 + (i * 53) % 540 %>deg"></i><% } %>
+  <% for (var b = 0; b < nBalloons; b++) { %><span class="bday-rise" style="--x:<%= (b * 29 + 5) % 95 %>%;--t:<%= 7 + (b % 4) * 1.5 %>s;--d:-<%= (b * 1.9).toFixed(1) %>s"><%= ['🎈', '🎈', '🎉', '🎈', '🎁'][b % 5] %></span><% } %>
+</div>

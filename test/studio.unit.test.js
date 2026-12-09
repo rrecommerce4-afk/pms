@@ -403,3 +403,18 @@ test('late claim gets a grace window from the claim time', () => {
   assert.ok(act('complete-shoot', 11, r, { rawSubmitted: 'on' }).ok);
   assert.equal(r.shoot.completion.onTime, true);
 });
+
+test('birthdaysToday: matches month-day, skips inactive, keeps 29 Feb on 28 Feb in other years', () => {
+  const { birthdaysToday } = require('../utils');
+  const users = [
+    { id: 1, active: true, birthday: '1995-04-12' },
+    { id: 2, active: false, birthday: '1990-04-12' },
+    { id: 3, active: true, birthday: '2000-02-29' },
+    { id: 4, active: true, birthday: '' },
+    { id: 5, active: true }
+  ];
+  assert.deepEqual(birthdaysToday(users, '2026-04-12').map((u) => u.id), [1]);
+  assert.deepEqual(birthdaysToday(users, '2027-02-28').map((u) => u.id), [3]);
+  assert.deepEqual(birthdaysToday(users, '2028-02-28').map((u) => u.id), []);
+  assert.deepEqual(birthdaysToday(users, '2028-02-29').map((u) => u.id), [3]);
+});

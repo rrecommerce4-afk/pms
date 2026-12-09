@@ -2399,3 +2399,47 @@ img.logo-badge { background: #fff; object-fit: cover; padding: 2px; }
   .lb-spot, .lb-block, .lb-row, .lb-bar > span, .lb-spot.gold .lb-crown { animation: none; }
   .lb-row:hover { transform: none; }
 }
+
+/* ---------- Birthday party: banner on every page, the birthday person's own screen, TV slide ---------- */
+.confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.confetti i { position: absolute; top: -14px; left: var(--x); width: 7px; height: 12px; border-radius: 2px; background: var(--c); animation: confetti-fall var(--t) linear var(--d) infinite; }
+@keyframes confetti-fall { to { transform: translateY(var(--fall, 170px)) rotate(var(--r)); } }
+.bday-rise { position: absolute; bottom: -90px; left: var(--x); font-size: 54px; animation: bday-rise var(--t) ease-in var(--d) infinite; }
+@keyframes bday-rise { to { transform: translateY(-125vh) rotate(10deg); } }
+@keyframes bday-bob { 0%, 100% { transform: translateY(0) rotate(-5deg); } 50% { transform: translateY(-8px) rotate(5deg); } }
+@keyframes bday-pop { from { transform: scale(.2); opacity: 0; } }
+@keyframes bday-shine { to { background-position: 200% center; } }
+
+.bday-banner { position: relative; overflow: hidden; display: flex; align-items: center; gap: 16px; margin: 0 0 18px; padding: 24px 22px 18px; border-radius: 14px; color: #fff; background: linear-gradient(120deg, #B8437E 0%, #6C4E96 55%, #B5622A 100%); box-shadow: 0 10px 26px rgba(108, 78, 150, .28); }
+.bday-bunting { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-around; pointer-events: none; }
+.bday-bunting i { width: 18px; height: 14px; background: var(--c); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.bday-avatars, .bday-text, .bday-balloons { position: relative; z-index: 1; }
+.bday-avatars { display: flex; flex-shrink: 0; }
+.bday-av { width: 58px; height: 58px; margin-left: -12px; border-radius: 50%; border: 3px solid #fff; background: #fcbf49; color: #6C4E96; font-family: 'Inter Tight', sans-serif; font-weight: 800; font-size: 20px; display: flex; align-items: center; justify-content: center; overflow: hidden; box-shadow: 0 4px 12px rgba(0, 0, 0, .22); }
+.bday-av:first-child { margin-left: 0; }
+.bday-av img { width: 100%; height: 100%; object-fit: cover; }
+.bday-text { flex: 1; min-width: 0; }
+.bday-text b { display: block; font-family: 'Inter Tight', sans-serif; font-size: 22px; font-weight: 800; text-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
+.bday-text span { font-size: 14px; opacity: .93; }
+.bday-balloons { display: flex; gap: 2px; font-size: 38px; }
+.bday-balloons span { display: inline-block; animation: bday-bob 3s ease-in-out infinite; }
+.bday-balloons span:nth-child(2) { font-size: .75em; align-self: flex-end; animation-delay: -1s; }
+.bday-balloons span:nth-child(3) { animation-delay: -2s; }
+@media (max-width: 600px) { .bday-balloons { display: none; } .bday-text b { font-size: 18px; } .bday-av { width: 46px; height: 46px; font-size: 16px; } }
+
+.bday-party { position: fixed; inset: 0; z-index: 9998; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; color: #fff; overflow: hidden; background: radial-gradient(circle at 50% 40%, #6C4E96, #2a1840 75%); }
+.bday-party[hidden] { display: none; }
+.bday-party .confetti i, .sm-tv-bday .confetti i { --fall: 115vh; }
+.bday-party > :not(.confetti) { position: relative; z-index: 1; }
+.bday-cake { font-size: 120px; line-height: 1; animation: bday-pop .8s cubic-bezier(.3, 1.6, .5, 1) both; }
+.bday-party h2 { margin: 0; font-family: 'Inter Tight', sans-serif; font-size: clamp(36px, 7vw, 84px); font-weight: 800; background: linear-gradient(90deg, #fcbf49, #f77f00, #ff6fb5, #fcbf49); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent; animation: bday-shine 3s linear infinite; }
+.bday-party p { margin: 0; max-width: 540px; font-size: 18px; opacity: .92; }
+.bday-party .btn { margin-top: 8px; padding: 12px 28px; font-size: 16px; background: #fcbf49; color: #2a1840; }
+
+.sm-tv-ig.sm-tv-bday { position: relative; overflow: hidden; border-radius: 20px; color: #fff; background: radial-gradient(circle at 50% 35%, #8a4fb0, #2a1840 80%); }
+.sm-tv-ig.sm-tv-bday h2 { position: relative; z-index: 1; color: #fcbf49; font-size: clamp(28px, 3.6vw, 64px); }
+.sm-tv-bday-people { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 6vw; }
+.sm-tv-bday-person { text-align: center; }
+.sm-tv-bday-person .bday-av { width: 28vh; height: 28vh; margin: 0 auto 2.4vh; border-width: 8px; font-size: 10vh; animation: bday-pop .9s cubic-bezier(.3, 1.6, .5, 1) both; }
+.sm-tv-bday-person b { display: block; font-family: 'Inter Tight', sans-serif; font-size: clamp(28px, 4.5vw, 84px); font-weight: 800; }
+.sm-tv-bday-person span:last-child { font-size: clamp(18px, 2.4vw, 44px); font-weight: 700; color: #fcbf49; }

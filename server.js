@@ -8,8 +8,8 @@ const session = require('express-session');
 const path = require('path');
 const crypto = require('crypto');
 
-const { load, save, seedAdminIfNeeded } = require('./db');
-const { topDateStr, dateBadge, dashboardPathForRole } = require('./utils');
+const { load, save, seedAdminIfNeeded, todayStr } = require('./db');
+const { topDateStr, dateBadge, dashboardPathForRole, birthdaysToday } = require('./utils');
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
 const employeeRoutes = require('./routes/employee');
@@ -61,12 +61,15 @@ app.use((req, res, next) => {
   res.locals.studioAccess = false;
   res.locals.sheetAccess = false;
   res.locals.igAlerts = [];
+  res.locals.birthdays = [];
   if (req.session.userId) {
     const db = load();
     const user = db.users.find((u) => u.id === req.session.userId);
     // A deactivated or removed account is logged out on its next click, not when the session expires.
     if (!user || !user.active) return req.session.destroy(() => res.redirect('/login'));
     req.session.name = user.name;
+    // Today's birthdays: the party banner on every page and the TV board slide. Never the year (age stays private).
+    res.locals.birthdays = birthdaysToday(db.users, todayStr()).map((u) => ({ id: u.id, name: u.name, photo: u.photo || '' }));
     const studio = getStudio(db);
     const actor = user ? resolveActor(studio, user) : null;
     res.locals.studioAccess = !!(actor && actor.canView && (actor.isManager || studio.settings.teamAccess));

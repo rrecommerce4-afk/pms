@@ -1,0 +1,48 @@
+<%# Birthday party: a banner on every page while someone has a birthday today (from server.js: birthdays),
+    and for the birthday person a full-screen celebration once a day per browser. %>
+<% if (typeof birthdays !== 'undefined' && birthdays.length) {
+  var first = function (n) { return String(n || '').trim().split(/\s+/)[0]; };
+  var joinNames = function (list) { var f = list.map(function (b) { return first(b.name); }); return f.length < 2 ? f.join('') : f.slice(0, -1).join(', ') + ' & ' + f[f.length - 1]; };
+  var me = birthdays.find(function (b) { return b.id === userId; });
+  var others = birthdays.filter(function (b) { return b !== me; });
+  var initials = function (n) { return String(n || '?').trim().split(/\s+/).map(function (p) { return p.charAt(0).toUpperCase(); }).slice(0, 2).join(''); };
+%>
+<div class="bday-banner" role="status">
+  <%- include('confetti', { n: 36 }) %>
+  <div class="bday-bunting" aria-hidden="true"><% for (var f = 0; f < 24; f++) { %><i style="--c:<%= ['#fcbf49', '#ff6fb5', '#7dd3fc', '#a7f3d0', '#f77f00'][f % 5] %>"></i><% } %></div>
+  <div class="bday-avatars">
+    <% birthdays.forEach(function (b) { %><span class="bday-av" title="<%= b.name %>"><% if (b.photo) { %><img src="<%= b.photo %>" alt=""><% } else { %><%= initials(b.name) %><% } %></span><% }) %>
+  </div>
+  <div class="bday-text">
+    <% if (me) { %>
+      <b>Happy Birthday, <%= first(me.name) %>! 🎂</b>
+      <span>The whole Raja Rani family wishes you a fantastic year ahead 🎉<%= others.length ? ' Also celebrating today: ' + joinNames(others) + '!' : '' %></span>
+    <% } else { %>
+      <b>🎂 Happy Birthday, <%= joinNames(birthdays) %>!</b>
+      <span>Today is <%= birthdays.length > 1 ? 'their' : first(birthdays[0].name) + '’s' %> special day. Don’t forget to wish them! 🎉</span>
+    <% } %>
+  </div>
+  <div class="bday-balloons" aria-hidden="true"><span>🎈</span><span>🎁</span><span>🎈</span></div>
+</div>
+<% if (me) { %>
+<div class="bday-party" id="bdayParty" role="dialog" aria-modal="true" aria-labelledby="bdayPartyTitle" hidden>
+  <%- include('confetti', { n: 90, balloons: 10 }) %>
+  <div class="bday-cake" aria-hidden="true">🎂</div>
+  <h2 id="bdayPartyTitle">Happy Birthday, <%= first(me.name) %>!</h2>
+  <p>Wishing you lots of happiness, success and cake today. The whole Raja Rani family is celebrating with you! 🥳</p>
+  <button class="btn" type="button" data-bday-close>Thank you! 🎉</button>
+</div>
+<script>
+  (function () {
+    var el = document.getElementById('bdayParty'), key = 'pmsBdayParty', day = new Date().toDateString();
+    try { if (localStorage.getItem(key) === day) return; } catch (e) {}
+    var btn = el.querySelector('[data-bday-close]');
+    function close() { el.hidden = true; try { localStorage.setItem(key, day); } catch (e) {} document.removeEventListener('keydown', esc); }
+    function esc(e) { if (e.key === 'Escape') close(); }
+    el.hidden = false; btn.focus();
+    btn.addEventListener('click', close);
+    document.addEventListener('keydown', esc);
+  })();
+</script>
+<% } %>
+<% } %>
