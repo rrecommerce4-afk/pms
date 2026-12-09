@@ -1412,6 +1412,8 @@ form.inline { display: inline; }
 .search-box svg { flex-shrink: 0; }
 .search-box input { border: none; background: transparent; outline: none; font-size: 13px; color: var(--text); width: 100%; font-family: inherit; }
 
+/* The day picker in the top bar: no dropdown arrow, the browser draws its own calendar icon. */
+.filter-date { background-image: none !important; padding-right: 11px !important; }
 .filter-select {
   appearance: none; -webkit-appearance: none;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);

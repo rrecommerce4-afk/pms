@@ -177,6 +177,7 @@
                 <option value="today" <%= filters.due==='today' ? 'selected' : '' %>>Due today</option>
                 <option value="week" <%= filters.due==='week' ? 'selected' : '' %>>Due this week</option>
               </select>
+              <input type="date" class="filter-select filter-date" name="date" id="topbarDateFilter" value="<%= filters.date || '' %>" aria-label="Show tasks of one day" title="Show tasks of one day">
               <select class="filter-select" name="employee" id="topbarEmployeeFilter">
                 <option value="all" <%= (!filters.employee || filters.employee==='all') ? 'selected' : '' %>>All employees</option>
                 <% (typeof employees !== 'undefined' ? employees : []).forEach(function(e) { %>
@@ -234,6 +235,8 @@
       var due = document.getElementById('topbarDueFilter');
       var emp = document.getElementById('topbarEmployeeFilter');
       if (due) due.addEventListener('change', function () { form.submit(); });
+      var day = document.getElementById('topbarDateFilter');
+      if (day) day.addEventListener('change', function () { form.submit(); });
       if (emp) emp.addEventListener('change', function () { form.submit(); });
       if (search) {
         var t;

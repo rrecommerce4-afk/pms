@@ -13,7 +13,7 @@ router.use((req, res, next) => (req.method === 'GET' ? requireEmployee : require
 
 function pageUrl(req) {
   const params = new URLSearchParams();
-  ['q', 'due', 'employee', 'view'].forEach((k) => { if (req.query[k]) params.set(k, req.query[k]); });
+  ['q', 'due', 'date', 'employee', 'view'].forEach((k) => { if (req.query[k]) params.set(k, req.query[k]); });
   const qs = params.toString();
   return req.baseUrl + req.path + (qs ? '?' + qs : '');
 }
@@ -172,6 +172,7 @@ router.get('/department', (req, res) => {
   const filters = {
     q: (req.query.q || '').trim(),
     due: req.query.due || 'all',
+    date: /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || '') ? req.query.date : '',
     employee: req.query.employee || 'all',
     view: req.query.view === 'kanban' ? 'kanban' : 'list'
   };

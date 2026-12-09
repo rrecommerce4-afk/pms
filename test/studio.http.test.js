@@ -1220,3 +1220,11 @@ test('My Profile: each person fills in their own details; bad values are dropped
   assert.equal(u.birthday, '');
   assert.equal(u.role, 'employee');
 });
+
+test('All Tasks: the day picker shows only that day', async () => {
+  const admin = new Client(); await admin.login(U.admin);
+  const far = await admin.get('/admin/tasks?date=2001-01-01');
+  assert.equal(far.status, 200);
+  assert.match(far.text, /name="date"[^>]*value="2001-01-01"/);
+  assert.match(far.text, /data-tk-filter="all"[^>]*>All <b>0<\/b>/);
+});
