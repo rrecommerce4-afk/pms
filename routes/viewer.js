@@ -12,16 +12,15 @@ router.get('/dashboard', (req, res) => {
   const employees = db.users.filter((u) => u.role === 'employee' && u.active);
   const decorated = T.decorateAll(db.tasks, db.users, today);
 
-  const filters = {
+  const filters = Object.assign({
     q: (req.query.q || '').trim(),
     due: req.query.due || 'all',
-    date: /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || '') ? req.query.date : '',
     employee: req.query.employee || 'all'
-  };
+  }, T.dayRange(req.query));
   const filtered = T.filterTasks(decorated, filters, today);
 
   const params = new URLSearchParams();
-  ['q', 'due', 'date', 'employee'].forEach((k) => { if (req.query[k]) params.set(k, req.query[k]); });
+  ['q', 'due', 'date', 'from', 'to', 'employee'].forEach((k) => { if (req.query[k]) params.set(k, req.query[k]); });
   const qs = params.toString();
   const pageUrl = req.baseUrl + req.path + (qs ? '?' + qs : '');
 

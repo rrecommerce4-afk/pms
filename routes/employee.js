@@ -14,7 +14,7 @@ router.use((req, res, next) => (req.method === 'GET' ? requireEmployee : require
 
 function pageUrl(req) {
   const params = new URLSearchParams();
-  ['q', 'due', 'date', 'employee', 'view'].forEach((k) => { if (req.query[k]) params.set(k, req.query[k]); });
+  ['q', 'due', 'date', 'from', 'to', 'employee', 'view'].forEach((k) => { if (req.query[k]) params.set(k, req.query[k]); });
   const qs = params.toString();
   return req.baseUrl + req.path + (qs ? '?' + qs : '');
 }
@@ -68,8 +68,8 @@ router.use((req, res, next) => {
 router.get('/dashboard', (req, res) => {
   const { db, today, decorated } = loadCommon(req);
   const q = (req.query.q || '').trim();
-  const filters = { q, view: req.query.view === 'kanban' ? 'kanban' : 'list' };
-  const taskListTasks = T.filterTasks(decorated, { q }, today);
+  const filters = Object.assign({ q, view: req.query.view === 'kanban' ? 'kanban' : 'list' }, T.dayRange(req.query));
+  const taskListTasks = T.filterTasks(decorated, filters, today);
   const uid = req.session.userId;
   const offDays = T.streakOffDays(db, uid);
   const brk = T.streakBreak(decorated, today, offDays);
@@ -113,8 +113,8 @@ router.get('/dashboard', (req, res) => {
 
 router.get('/tasks', (req, res) => {
   const { db, today, decorated } = loadCommon(req);
-  const filters = { q: (req.query.q || '').trim(), view: req.query.view === 'kanban' ? 'kanban' : 'list' };
-  const filtered = T.filterTasks(decorated, { q: filters.q }, today);
+  const filters = Object.assign({ q: (req.query.q || '').trim(), view: req.query.view === 'kanban' ? 'kanban' : 'list' }, T.dayRange(req.query));
+  const filtered = T.taskCards(decorated, filters, today, db.holidays);
 
   res.render('employee-tasks', {
     crumb: 'My Tasks', heading: 'My Tasks',
@@ -128,18 +128,20 @@ router.get('/tasks', (req, res) => {
 
 router.get('/submitted', (req, res) => {
   const { db, today, decorated } = loadCommon(req);
+  const filters = T.dayRange(req.query);
   res.render('employee-submitted', {
     crumb: 'Submitted for Review', heading: 'Submitted for Review',
-    filtered: decorated.filter((t) => t.status === 'review'),
+    filters, filtered: T.filterTasks(decorated, filters, today).filter((t) => t.status === 'review'),
     pageUrl: pageUrl(req), detailTask: openTask(req, db, today)
   });
 });
 
 router.get('/completed', (req, res) => {
   const { db, today, decorated } = loadCommon(req);
+  const filters = T.dayRange(req.query);
   res.render('employee-completed', {
     crumb: 'Completed Tasks', heading: 'Completed Tasks',
-    filtered: decorated.filter((t) => t.status === 'completed'),
+    filters, filtered: T.taskCards(decorated, filters, today, db.holidays).filter((t) => t.status === 'completed'),
     pageUrl: pageUrl(req), detailTask: openTask(req, db, today)
   });
 });
@@ -167,13 +169,12 @@ router.get('/department', (req, res) => {
   const members = T.departmentMembers(db.users, head);
   const memberIds = members.map((m) => m.id);
   const deptTasks = T.decorateAll(db.tasks.filter((t) => memberIds.includes(t.assignedTo)), db.users, today);
-  const filters = {
+  const filters = Object.assign({
     q: (req.query.q || '').trim(),
     due: req.query.due || 'all',
-    date: /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || '') ? req.query.date : '',
     employee: req.query.employee || 'all',
     view: req.query.view === 'kanban' ? 'kanban' : 'list'
-  };
+  }, T.dayRange(req.query));
   const taskId = req.query.task ? Number(req.query.task) : null;
   const detail = taskId && db.tasks.find((t) => t.id === taskId && memberIds.includes(t.assignedTo));
 
@@ -307,6 +308,7 @@ router.post('/tasks/:id/submit-review', (req, res) => {
   const task = myTask(db, req.params.id, req.session.userId);
   if (task && (task.status === 'progress' || task.status === 'changes')) {
     task.status = 'review';
+    task.submittedAt = new Date().toISOString();
     logActivity(db, `<b>${T.escapeHtml(req.session.name)}</b> submitted "${T.escapeHtml(task.title)}" for review`);
     save(db);
   }
@@ -349,7 +351,7 @@ router.post('/tasks/:id/progress', (req, res) => {
     if (pct === 100) {
       finished = true;
       if (T.isReviewFreeRecurring(task)) completeNow(db, task, today);
-      else task.status = 'review';
+      else { task.status = 'review'; task.submittedAt = new Date().toISOString(); }
     }
     logActivity(db, `<b>${T.escapeHtml(req.session.name)}</b> updated "${T.escapeHtml(task.title)}" to ${pct}%${note ? ' — ' + T.escapeHtml(note) : ''}`);
     save(db);
@@ -366,7 +368,14 @@ router.post('/tasks/:id/complete-direct', (req, res) => {
   // through its first real day and then be recorded as missed.
   const notStarted = task && task.recurrence === 'daily' && task.startDate > todayStr();
   let cheer = '';
-  if (task && !notStarted && (task.status === 'todo' || task.status === 'progress') && T.isReviewFreeRecurring(task)) {
+  // day: the Done button on a missed day's card. It finishes that day (late), never today's.
+  if (req.body.day !== undefined) {
+    if (task && T.completeMissedDay(task, req.body.day, todayStr())) {
+      logActivity(db, `<b>${T.escapeHtml(req.session.name)}</b> completed "${T.escapeHtml(task.title)}" late, for ${formatIsoDate(req.body.day)}`);
+      save(db);
+      cheer = 'cheer=1';
+    }
+  } else if (task && !notStarted && (task.status === 'todo' || task.status === 'progress') && T.isReviewFreeRecurring(task)) {
     completeNow(db, task, todayStr());
     logActivity(db, `<b>${T.escapeHtml(req.session.name)}</b> completed "${T.escapeHtml(task.title)}" (no review needed)`);
     save(db);

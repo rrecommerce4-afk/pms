@@ -1,0 +1,33 @@
+<%# Day filter for a list: All / Today / Yesterday and a From-To picker. Reads the page's own filters
+    (from, to, q, due, employee, view) and keeps the others when the day changes.
+    Optional: anchor (id on the page to come back to), ranges [{ label, days }] and days (the one chosen). %>
+<%
+  var dbFrom = filters.from || '', dbTo = filters.to || '', dbDays = locals.days || 0;
+  var dbKeep = { q: filters.q, due: filters.due, employee: filters.employee, view: filters.view === 'kanban' ? 'kanban' : '' };
+  Object.keys(dbKeep).forEach(function (k) { if (!dbKeep[k] || dbKeep[k] === 'all') delete dbKeep[k]; });
+  var dbHash = locals.anchor ? '#' + anchor : '';
+  var dbYesterday = new Date(Date.parse(todayIso + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+  var dbUrl = function (extra) {
+    var qs = new URLSearchParams(Object.assign({}, dbKeep, extra)).toString();
+    return path + (qs ? '?' + qs : '') + dbHash;
+  };
+  var dbOnly = function (day) { return dbFrom === day && dbTo === day; };
+  var dbTabs = [
+    { label: 'All', on: !dbFrom && !dbTo && !dbDays, href: dbUrl({}) },
+    { label: 'Today', on: dbOnly(todayIso), href: dbUrl({ from: todayIso, to: todayIso }) },
+    { label: 'Yesterday', on: dbOnly(dbYesterday), href: dbUrl({ from: dbYesterday, to: dbYesterday }) }
+  ].concat((locals.ranges || []).map(function (r) { return { label: r.label, on: dbDays === r.days, href: dbUrl({ days: r.days }) }; }));
+  var dbOther = (dbFrom || dbTo) && !dbOnly(todayIso) && !dbOnly(dbYesterday);
+%>
+<nav class="day-bar" aria-label="Choose days">
+  <div class="day-tabs">
+    <% dbTabs.forEach(function (t) { %><a href="<%= t.href %>" <%- t.on ? 'class="on" aria-current="true"' : '' %>><%= t.label %></a><% }) %>
+  </div>
+  <form method="GET" action="<%= path + dbHash %>" class="day-pick<%= dbOther ? ' on' : '' %>" data-range>
+    <% Object.keys(dbKeep).forEach(function (k) { %><input type="hidden" name="<%= k %>" value="<%= dbKeep[k] %>"><% }) %>
+    <span>From</span>
+    <input type="date" name="from" value="<%= dbFrom %>" aria-label="From date">
+    <span class="day-to">To</span>
+    <input type="date" name="to" value="<%= dbTo %>" aria-label="To date">
+  </form>
+</nav>

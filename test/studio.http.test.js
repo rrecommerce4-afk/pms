@@ -1321,12 +1321,66 @@ test('announcements: employees see them only between the chosen times; admin add
   assert.equal(uploads(), startFiles, 'no pictures left behind');
 });
 
-test('All Tasks: the day picker shows only that day', async () => {
+test('All Tasks: the From-To picker shows only those days', async () => {
   const admin = new Client(); await admin.login(U.admin);
-  const far = await admin.get('/admin/tasks?date=2001-01-01');
+  const far = await admin.get('/admin/tasks?from=2001-01-01&to=2001-01-02');
   assert.equal(far.status, 200);
-  assert.match(far.text, /name="date"[^>]*value="2001-01-01"/);
+  assert.match(far.text, /name="from"[^>]*value="2001-01-01"/);
   assert.match(far.text, /data-tk-filter="all"[^>]*>All <b>0<\/b>/);
+});
+
+test('A missed task done afterwards moves to Completed marked Late; a slow approval is not late', async () => {
+  const emp = new Client(); await emp.login(U.other);
+  const admin = new Client(); await admin.login(U.admin);
+  const viewer = new Client(); await viewer.login(U.bansi);
+  const day = (n) => new Date(Date.now() + 5.5 * HOUR + n * 24 * HOUR).toISOString().slice(0, 10);
+  const today = day(0), ago = day(-3);
+  const base = { description: '', assignedTo: U.other.id, priority: 'medium', status: 'todo', checklist: [], files: [], comments: [], blocked: false, blockedReason: '', completedAt: null };
+  const db = readDb();
+  db.tasks.push(Object.assign({ id: 991001, title: 'Late daily', recurrence: 'daily', startDate: today, dueDate: today, missedDates: [ago], completedDates: [] }, base),
+    Object.assign({ id: 991002, title: 'Late own', recurrence: 'none', isAdditional: true, assignedById: U.other.id, startDate: ago, dueDate: ago }, base),
+    Object.assign({ id: 991003, title: 'Slow approval', recurrence: 'none', startDate: today, dueDate: today }, base, { status: 'progress' }));
+  fs.writeFileSync(DB, JSON.stringify(db));
+  const task = (id) => readDb().tasks.find((t) => t.id === id);
+  // One whole card, found by its title.
+  const card = (html, title) => html.split('<article').slice(1).map((a) => a.split('</article>')[0]).filter((a) => a.includes(title));
+  try {
+    // The missed day has its own Done button, which finishes that day and leaves today's task alone.
+    const then = card((await emp.get('/employee/tasks?from=' + ago + '&to=' + ago)).text, 'Late daily');
+    assert.equal(then.length, 1);
+    assert.match(then[0], new RegExp('name="day" value="' + ago + '"'));
+    const done = (c, id, dayOf) => c.post('/employee/tasks/' + id + '/complete-direct', { stay: '1', back: '/employee/tasks', day: dayOf });
+    await done(viewer, 991001, ago); // somebody else's task
+    await done(emp, 991001, day(-5)); // a day that was not missed
+    assert.deepEqual(task(991001).missedDates, [ago]);
+    assert.equal(task(991001).status, 'todo', 'a wrong day never finishes today');
+    await done(emp, 991001, ago);
+    assert.deepEqual(task(991001).missedDates, []);
+    assert.deepEqual(task(991001).lateDates, { [ago]: today });
+    assert.equal(task(991001).status, 'todo');
+    for (const qs of ['', '?from=' + today + '&to=' + today, '?from=' + ago + '&to=' + ago]) {
+      assert.ok(card((await emp.get('/employee/tasks' + qs)).text, 'Late daily').some((a) => /is-done/.test(a) && /Late &middot; 3 days/.test(a)), 'late card on ' + qs);
+    }
+    // Delete removes the whole task, so only today's card has it, never a past day's.
+    const all = card((await admin.get('/admin/tasks')).text, 'Late daily');
+    assert.deepEqual(all.map((a) => [/Late &middot; 3 days/.test(a), a.includes('/991001/delete')]), [[false, true], [true, false]]);
+    assert.doesNotMatch((await admin.get('/admin/missed?from=' + ago + '&to=' + ago)).text, /Late daily/);
+
+    await emp.post('/employee/tasks/991002/complete-direct', { stay: '1' });
+    assert.match(card((await emp.get('/employee/tasks')).text, 'Late own')[0], /Late &middot; 3 days/);
+
+    // Sent for review on its due date, approved days later: not late.
+    await emp.post('/employee/tasks/991003/submit-review', {});
+    assert.ok(task(991003).submittedAt);
+    const db2 = readDb();
+    Object.assign(db2.tasks.find((t) => t.id === 991003), { status: 'completed', dueDate: ago, submittedAt: ago + 'T06:00:00.000Z', completedAt: new Date().toISOString() });
+    fs.writeFileSync(DB, JSON.stringify(db2));
+    assert.doesNotMatch(card((await emp.get('/employee/tasks')).text, 'Slow approval')[0], /Late &middot;/);
+  } finally {
+    const after = readDb();
+    after.tasks = after.tasks.filter((t) => t.id < 991001 || t.id > 991003);
+    fs.writeFileSync(DB, JSON.stringify(after));
+  }
 });
 
 test('small photo copy replaces the big one only if that photo is still in use; admin only', async () => {
@@ -1357,4 +1411,61 @@ test('small photo copy replaces the big one only if that photo is still in use; 
   const after = readDb();
   Object.assign(after.users.find((u) => u.id === U.other.id), { photo: before.photo });
   fs.writeFileSync(DB, JSON.stringify(after));
+});
+
+test('My Tasks and Missed Tasks: All / Today / Yesterday and one picked day', async () => {
+  const db = readDb();
+  const mk = (id, who, over) => Object.assign({ id, title: 'x', description: '', assignedTo: who.id, assignedBy: 'Test', priority: 'medium', status: 'todo', recurrence: 'none', checklist: [], attachments: [], comments: [] }, over);
+  // 2026-03-02 and 03 are a Monday and a Tuesday; the Daily task has both missed.
+  const ids = [990001, 990002, 990003];
+  db.tasks.push(mk(ids[0], U.other, { title: 'DayBar old one', startDate: '2026-03-02', dueDate: '2026-03-02' }),
+    mk(ids[1], U.admin, { title: 'DayBar admin one', startDate: '2026-03-03', dueDate: '2026-03-03' }),
+    mk(ids[2], U.other, { title: 'DayBar daily', recurrence: 'daily', startDate: '2026-03-02', dueDate: '2099-01-01', missedDates: ['2026-03-02', '2026-03-03'], completedDates: [] }));
+  fs.writeFileSync(DB, JSON.stringify(db));
+  try {
+    const emp = new Client(); await emp.login(U.other);
+    const admin = new Client(); await admin.login(U.admin);
+    const all = (await emp.get('/employee/tasks')).text;
+    assert.match(all, /class="on" aria-current="true">All</);
+    assert.match(all, /DayBar old one/);
+    assert.match((await emp.get('/employee/tasks?date=2026-03-02')).text, /DayBar old one/);
+    const other = (await emp.get('/employee/tasks?date=2026-03-04&q=DayBar')).text;
+    assert.doesNotMatch(other, /DayBar old one/);
+    assert.match(other, /<input type="hidden" name="from" value="2026-03-04">/, 'searching keeps the day');
+    // From-To: both ends count, either may be left open, and the wrong way round still works.
+    for (const qs of ['from=2026-03-01&to=2026-03-31', 'from=2026-03-31&to=2026-03-01', 'from=2026-03-02', 'to=2026-03-02']) {
+      assert.match((await emp.get('/employee/tasks?' + qs)).text, /DayBar old one/, qs);
+    }
+    assert.doesNotMatch((await emp.get('/employee/tasks?from=2026-03-03&to=2026-03-31&q=DayBar')).text, /DayBar old one/);
+    assert.match((await admin.get('/admin/my-tasks?date=2026-03-03')).text, /DayBar admin one/);
+    assert.doesNotMatch((await admin.get('/admin/my-tasks?date=2026-03-02')).text, /DayBar admin one/);
+
+    const misses = async (qs) => ((await admin.get('/admin/missed?employee=' + U.other.id + qs)).text.match(/DayBar daily/g) || []).length;
+    assert.equal(await misses(''), 2);
+    assert.equal(await misses('&date=2026-03-03'), 1);
+    assert.equal(await misses('&date=2026-03-05'), 0);
+    assert.equal(await misses('&from=2026-03-01&to=2026-03-02'), 1);
+    assert.equal(await misses('&from=2026-03-02&to=2026-03-03'), 2);
+    assert.equal(await misses('&from=2026-03-04'), 0);
+    // Every page with a list of tasks has the same day bar, and the days chosen reach the list.
+    const viewer = new Client(); await viewer.login(U.viewer);
+    const head = new Client(); await head.login(U.head);
+    for (const [c, p] of [[admin, '/admin/dashboard'], [admin, '/admin/tasks'], [admin, '/admin/review'], [admin, '/admin/reports'], [emp, '/employee/dashboard'], [emp, '/employee/submitted'], [emp, '/employee/completed'], [head, '/employee/department'], [viewer, '/viewer/dashboard']]) {
+      const r = await c.get(p + '?from=2026-03-02&to=2026-03-02');
+      assert.equal(r.status, 200, p);
+      assert.match(r.text, /data-range/, p);
+      assert.match(r.text, /name="to" value="2026-03-02"/, p);
+      if (/dashboard|admin.tasks/.test(p) ) assert.match(r.text, /DayBar old one/, p);
+      const later = await c.get(p + '?from=2026-03-20&to=2026-03-21&q=DayBar');
+      if (/viewer|admin.tasks/.test(p)) assert.doesNotMatch(later.text, /DayBar old one/, p);
+    }
+    const page = (await admin.get('/admin/missed?date=2026-03-03')).text;
+    assert.match(page, /Last 7 days/);
+    assert.match(page, /date-picker\.js/);
+    assert.equal((await admin.get('/date-picker.js')).status, 200);
+  } finally {
+    const after = readDb();
+    after.tasks = after.tasks.filter((t) => !ids.includes(t.id));
+    fs.writeFileSync(DB, JSON.stringify(after));
+  }
 });

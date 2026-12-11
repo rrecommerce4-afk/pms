@@ -3,6 +3,7 @@
   if (typeof filters !== 'undefined' && filters.q) __vtParams.set('q', filters.q);
   if (typeof filters !== 'undefined' && filters.due && filters.due !== 'all') __vtParams.set('due', filters.due);
   if (typeof filters !== 'undefined' && filters.employee && filters.employee !== 'all') __vtParams.set('employee', filters.employee);
+  ['from', 'to'].forEach(function (k) { if (typeof filters !== 'undefined' && filters[k]) __vtParams.set(k, filters[k]); });
   function __vtUrl(mode) {
     var p = new URLSearchParams(__vtParams);
     p.set('view', mode);

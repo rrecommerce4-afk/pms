@@ -1412,7 +1412,7 @@ form.inline { display: inline; }
 .search-box svg { flex-shrink: 0; }
 .search-box input { border: none; background: transparent; outline: none; font-size: 13px; color: var(--text); width: 100%; font-family: inherit; }
 
-/* The day picker in the top bar: no dropdown arrow, the browser draws its own calendar icon. */
+/* A date field styled like a filter: no dropdown arrow, the browser draws its own calendar icon. */
 .filter-date { background-image: none !important; padding-right: 11px !important; }
 .filter-select {
   appearance: none; -webkit-appearance: none;
@@ -1484,6 +1484,8 @@ form.inline { display: inline; }
 .attn-badge { font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.3px; flex-shrink: 0; }
 .attn-badge.overdue { background: var(--danger-soft); color: var(--danger); }
 .attn-badge.blocked { background: var(--warning-soft); color: var(--warning); }
+.attn-badge.late { background: #FCEFD6; color: #9A5B00; }
+.mini-overdue-tag.late { background: #E08A00; }
 .attn-badge.review { background: var(--info-soft); color: var(--info); }
 
 /* ---------- Priority / status / recurrence pills ---------- */
@@ -2571,7 +2573,7 @@ img.logo-badge { background: #fff; object-fit: cover; padding: 2px; }
 .topbar .filter-select:hover { border-color: var(--primary); color: var(--text); }
 .topbar .filter-select:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px var(--primary-soft); }
 /* A filter that is switched on shows in the accent colour, so it is clear the list is narrowed. */
-.topbar select.filter-select:has(option:checked:not([value="all"])), .topbar .filter-date:not([value=""]) { background-color: var(--primary-soft); border-color: var(--primary); color: var(--primary-dark); }
+.topbar select.filter-select:has(option:checked:not([value="all"])) { background-color: var(--primary-soft); border-color: var(--primary); color: var(--primary-dark); }
 .topbar .icon-btn { width: 40px; height: 40px; border-radius: 50%; border-color: transparent; background: var(--bg); position: relative; cursor: pointer; }
 .topbar .icon-btn:hover { background: var(--primary-soft); }
 .topbar .ig-btn { color: #B8437E; }
@@ -2581,3 +2583,54 @@ img.logo-badge { background: #fff; object-fit: cover; padding: 2px; }
 .topbar .btn:hover svg { transform: rotate(90deg); }
 @media (max-width: 900px) { .topbar { margin: 8px 10px 0; top: 8px; border-radius: 16px; } }
 @media (prefers-reduced-motion: reduce) { .topbar .btn:hover svg { transform: none; } .topbar .search-box { transition: none; } }
+
+/* ---------- Day bar: All / Today / Yesterday and From-To, above every list of tasks ---------- */
+.day-row { padding: 14px 20px; border-bottom: 1px solid var(--border-soft); scroll-margin-top: 150px; }
+.tk-viewbar { flex-wrap: wrap; align-items: center; gap: 12px; }
+.day-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-right: auto; }
+.day-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 5px; border-radius: 22px; background: var(--border-soft); }
+.day-tabs a { padding: 8px 18px; border-radius: 999px; font-size: 13.5px; font-weight: 600; color: var(--text-muted); text-decoration: none; transition: background-color .18s ease, color .18s ease, box-shadow .18s ease; }
+.day-tabs a:hover { color: var(--text); background: rgba(255, 255, 255, .65); }
+.day-tabs a.on { background: var(--primary); color: #fff; box-shadow: 0 4px 12px rgba(143, 74, 30, .3); }
+.day-pick { display: flex; align-items: center; gap: 10px; padding: 7px 14px 7px 16px; border: 1.5px solid var(--border); border-radius: 999px; background: var(--surface); transition: border-color .18s ease, background-color .18s ease; }
+.day-pick span { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.day-pick input[type="date"] { width: auto; border: 0; padding: 3px 0; background: transparent; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--text); cursor: pointer; outline: none; }
+.day-pick:hover { border-color: var(--primary); }
+.day-pick:focus-within { border-color: var(--primary); box-shadow: 0 0 0 4px var(--primary-soft); }
+.day-pick.on { background: var(--primary-soft); border-color: var(--primary); }
+.day-pick.on span, .day-pick.on input[type="date"] { color: var(--primary-dark); }
+.day-tabs a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* ---------- Date picker: the calendar that opens from any date field (public/date-picker.js) ---------- */
+input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .6; transition: opacity .15s ease; }
+input[type="date"]:hover::-webkit-calendar-picker-indicator { opacity: 1; }
+.dp { position: fixed; inset: auto; margin: 0; width: 320px; padding: 16px; border: 1px solid var(--border-soft); border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: 0 24px 60px rgba(28, 27, 25, .22), 0 4px 12px rgba(28, 27, 25, .08); overflow: visible; }
+.dp:popover-open { animation: dp-in .18s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes dp-in { from { opacity: 0; transform: translateY(-8px) scale(.97); } }
+.dp button { font: inherit; border: 0; background: none; color: inherit; cursor: pointer; }
+.dp button:disabled { opacity: .3; cursor: not-allowed; }
+.dp button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.dp-head { display: flex; align-items: center; gap: 2px; margin-bottom: 12px; }
+.dp-title { flex: 1; text-align: center; font-size: 16px; font-weight: 800; letter-spacing: -.2px; }
+.dp-title b { color: var(--primary); }
+.dp .dp-nav { width: 32px; height: 32px; border-radius: 50%; font-size: 19px; line-height: 1; color: var(--text-muted); transition: background-color .15s ease, color .15s ease; }
+.dp .dp-nav:hover { background: var(--primary-soft); color: var(--primary-dark); }
+.dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.dp-wd { padding: 4px 0 6px; text-align: center; font-size: 11.5px; font-weight: 700; color: var(--text-faint); }
+.dp .dp-day { position: relative; height: 38px; border-radius: 12px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; transition: background-color .12s ease, color .12s ease; }
+.dp .dp-day.sun { color: var(--danger); }
+.dp .dp-day.out { color: var(--text-faint); font-weight: 400; }
+.dp .dp-day:not(:disabled):hover { background: var(--primary-soft); }
+.dp .dp-day.today::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--primary); }
+.dp .dp-day.sel, .dp .dp-day.sel:hover { background: var(--primary); color: #fff; box-shadow: 0 5px 12px rgba(143, 74, 30, .35); }
+.dp .dp-day.sel.today::after { background: #fff; }
+.dp-foot { display: flex; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-soft); }
+.dp .dp-quick { flex: 1; padding: 8px 4px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: var(--bg); transition: background-color .15s ease, color .15s ease; }
+.dp .dp-quick:not(:disabled):hover { background: var(--primary-soft); color: var(--primary-dark); }
+.dp .dp-quick.sel { background: var(--primary); color: #fff; }
+.dp .dp-quick.clear { color: var(--danger); }
+.day-pick .day-to::before { content: "→"; margin-right: 10px; color: var(--primary); }
+.dp-hint { margin: -2px 0 10px; padding: 7px; border-radius: 999px; background: var(--primary-soft); text-align: center; font-size: 12.5px; font-weight: 600; color: var(--primary-dark); }
+.dp .dp-day.mid { background: var(--primary-soft); color: var(--primary-dark); border-radius: 8px; }
+@media (max-width: 520px) { .day-pick { flex-wrap: wrap; border-radius: 20px; } }
+.tk-card.is-late { border-top-color: #E08A00; background: linear-gradient(180deg, #FCEFD6, var(--surface) 46px); }

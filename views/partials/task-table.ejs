@@ -37,7 +37,7 @@
             <% if (t.overdue) { %>
               <div class="due-cell due-overdue"><%= t.dueLabel %> <span class="mini-overdue-tag">OVERDUE</span></div>
             <% } else { %>
-              <div class="due-cell"><%= t.dueLabel %></div>
+              <div class="due-cell"><%= t.dueLabel %><% if (t.lateDays) { %> <span class="mini-overdue-tag late">LATE</span><% } %></div>
             <% } %>
           </td>
           <td><span class="status-pill <%= t.statusPill %>"><%= t.statusLabel %></span></td>

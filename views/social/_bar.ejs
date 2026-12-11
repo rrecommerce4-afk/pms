@@ -15,10 +15,10 @@
       <select class="filter-select" name="preset" id="smPreset">
         <% V.PRESETS.forEach(function (p) { %><option value="<%= p.value %>" <%= sm.range.preset === p.value ? 'selected' : '' %>><%= p.label %></option><% }) %>
       </select>
-      <span class="sm-range-custom" <%= sm.range.preset === 'custom' ? '' : 'hidden' %>>
-        <input type="date" name="from" value="<%= sm.range.from %>" aria-label="From date">
+      <span class="sm-range-custom" data-range <%= sm.range.preset === 'custom' ? '' : 'hidden' %>>
+        <input type="date" name="from" required value="<%= sm.range.from %>" aria-label="From date">
         <span>–</span>
-        <input type="date" name="to" value="<%= sm.range.to %>" aria-label="To date">
+        <input type="date" name="to" required value="<%= sm.range.to %>" aria-label="To date">
         <button class="btn small outline" type="submit">Apply</button>
       </span>
       <span class="sm-range-label"><%= V.fmtDate(sm.range.from, 'short') %> – <%= V.fmtDate(sm.range.to) %></span>

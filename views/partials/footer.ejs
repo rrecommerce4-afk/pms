@@ -1,6 +1,7 @@
     </main>
   </div>
 </div>
+<script src="/date-picker.js" defer></script>
 <script>
   // Desktop: the arrow beside the logo folds the menu down to icons; the choice is kept on this device.
   (function () {
@@ -9,7 +10,7 @@
     var root = document.documentElement;
     // Folded links show only an icon, so each one carries its name as a tooltip.
     document.querySelectorAll('.sidebar .nav-link').forEach(function (a) {
-      a.title = a.textContent.replace(/s+/g, ' ').trim().replace(/ d+$/, '');
+      a.title = a.textContent.replace(/\s+/g, ' ').trim().replace(/ \d+$/, '');
     });
     function sync() { btn.setAttribute('aria-expanded', String(!root.classList.contains('sb-closed'))); }
     sync();

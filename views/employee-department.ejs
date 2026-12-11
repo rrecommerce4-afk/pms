@@ -13,6 +13,7 @@
       <h2>Department Tasks <span class="tag-count"><%= filtered.length %></span></h2>
       <%- include('partials/view-toggle', { basePath: '/employee/department' }) %>
     </div>
+    <div class="day-row" id="tasks"><%- include('partials/day-bar', { anchor: 'tasks' }) %></div>
     <% if (filters.view === 'kanban') { %>
       <%- include('partials/kanban', { tasks: filtered, showAssignee: true, pageUrl: pageUrl }) %>
     <% } else { %>

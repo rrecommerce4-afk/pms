@@ -34,6 +34,7 @@
   <div class="split-row">
     <div class="section-card col-main" style="padding:0;">
       <div class="list-card-head section-card-head"><h2>All Tasks <span class="tag-count"><%= filtered.length %></span></h2></div>
+      <div class="day-row" id="tasks"><%- include('partials/day-bar', { anchor: 'tasks' }) %></div>
       <%- include('partials/task-table', { tasks: filtered, showAssignee: true, showDelete: false, pageUrl: pageUrl, emptyTitle: 'No tasks found.' }) %>
     </div>
     <div class="section-card col-side" style="padding:0;">

@@ -1,7 +1,7 @@
 <%# One task card. Needs: t (decorated task), pile ('pending' | 'planned' | 'review' | 'done'), pageUrl.
     Optional: showAssignee, showDelete (admin), watchOnly (no Done button). %>
 <% var late = t.overdue && t.status !== 'review' && t.status !== 'completed'; %>
-<article class="tk-card r-<%= t.recurrence || 'none' %><%= pile === 'done' ? ' is-done' : '' %><%= late ? ' is-overdue' : '' %><%= hasNewComment(t) ? ' has-comment' : '' %>">
+<article class="tk-card r-<%= t.recurrence || 'none' %><%= pile === 'done' ? ' is-done' : '' %><%= late ? ' is-overdue' : '' %><%= pile === 'done' && t.lateDays ? ' is-late' : '' %><%= hasNewComment(t) ? ' has-comment' : '' %>">
   <% if (t.comments.length) { %><a class="tk-cmt" href="<%= taskUrl(pageUrl, t.id) %>#taskComments" aria-label="Read <%= hasNewComment(t) ? 'new comment' : 'comments' %> on <%= t.title %> (<%= t.comments.length %>)"><%- include('comment-badge', { t: t }) %></a><% } %>
   <div class="tk-top">
     <a class="tk-title" href="<%= taskUrl(pageUrl, t.id) %>"><%= t.title %></a>
@@ -13,6 +13,7 @@
     <span class="status-pill <%= t.statusPill %>"><%= t.statusLabel %></span>
     <span class="badge p-<%= t.priority %>"><%= t.priorityText %></span>
     <% if (late) { %><span class="attn-badge overdue"><%= t.overdueDaysCount %> day<%= t.overdueDaysCount > 1 ? 's' : '' %> late</span><% } %>
+    <% if (pile === 'done' && t.lateDays) { %><span class="attn-badge late">⏰ Late &middot; <%= t.lateDays %> day<%= t.lateDays > 1 ? 's' : '' %></span><% } %>
     <% if (t.adminEdited) { %><span class="attn-badge review">Changed by admin</span><% } %>
   </div>
   <% if (t.progress && pile === 'pending') { %>
@@ -25,12 +26,13 @@
       <form method="POST" action="/employee/tasks/<%= t.id %>/complete-direct">
         <input type="hidden" name="back" value="<%= pageUrl %>">
         <input type="hidden" name="stay" value="1">
+        <% if (t.missedDay) { %><input type="hidden" name="day" value="<%= t.missedDay %>"><% } %>
         <button class="btn small tk-done" type="submit" aria-label="Mark &quot;<%= t.title %>&quot; done">✓ Done</button>
       </form>
     <% } else { %>
       <a class="btn small outline" href="<%= taskUrl(pageUrl, t.id) %>"><%= pile === 'review' && locals.showDelete ? 'Review' : (pile === 'done' || pile === 'review' ? 'View' : 'Open') %></a>
     <% } %>
-    <% if (locals.showDelete) { %>
+    <% if (locals.showDelete && !t.dayCard) { %>
       <form method="POST" action="/admin/tasks/<%= t.id %>/delete" onsubmit="return confirm('Delete this task permanently?');">
         <input type="hidden" name="back" value="<%= pageUrl %>">
         <button type="submit" class="row-icon-btn" title="Delete task" aria-label="Delete &quot;<%= t.title %>&quot;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6h16z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>

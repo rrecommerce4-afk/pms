@@ -8,7 +8,7 @@
     </div>
   </div>
 
-  <div class="tk-viewbar"><%- include('partials/view-toggle', { basePath: '/admin/my-tasks' }) %></div>
+  <div class="tk-viewbar"><%- include('partials/day-bar') %><%- include('partials/view-toggle', { basePath: '/admin/my-tasks' }) %></div>
   <% if (filters.view === 'kanban') { %>
     <div class="list-card">
       <%- include('partials/kanban', { tasks: filtered, showAssignee: false, pageUrl: pageUrl }) %>

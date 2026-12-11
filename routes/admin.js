@@ -14,20 +14,19 @@ const router = express.Router();
 router.use(requireAdmin);
 
 function queryFilters(req) {
-  return {
+  return Object.assign({
     q: (req.query.q || '').trim(),
     due: req.query.due || 'all',
-    date: /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || '') ? req.query.date : '',
     employee: req.query.employee || 'all',
     view: req.query.view === 'kanban' ? 'kanban' : 'list'
-  };
+  }, T.dayRange(req.query));
 }
 
 // Current page's path + querystring (minus `task`) — used to reopen the detail panel
 // on the right page/filter state after a form action redirects back.
 function pageUrl(req) {
   const params = new URLSearchParams();
-  ['q', 'due', 'date', 'employee', 'view'].forEach((k) => { if (req.query[k]) params.set(k, req.query[k]); });
+  ['q', 'due', 'date', 'from', 'to', 'employee', 'view'].forEach((k) => { if (req.query[k]) params.set(k, req.query[k]); });
   const qs = params.toString();
   return req.baseUrl + req.path + (qs ? '?' + qs : '');
 }
@@ -95,7 +94,7 @@ router.get('/dashboard', (req, res) => {
 router.get('/tasks', (req, res) => {
   const { db, today, employees, decorated } = loadCommon();
   const filters = queryFilters(req);
-  const filtered = T.filterTasks(decorated, filters, today);
+  const filtered = T.taskCards(decorated, filters, today, db.holidays);
 
   res.render('admin-tasks', {
     crumb: 'All Tasks', heading: 'All Tasks',
@@ -108,9 +107,10 @@ router.get('/tasks', (req, res) => {
 // Tasks assigned to the logged-in admin (admins can be assigned work like anyone else).
 router.get('/my-tasks', (req, res) => {
   const { db, today, decorated } = loadCommon();
-  const filters = { q: (req.query.q || '').trim(), view: req.query.view === 'kanban' ? 'kanban' : 'list' };
+  const { q, view, from, to } = queryFilters(req);
+  const filters = { q, view, from, to };
   const mine = decorated.filter((t) => t.assignedTo === req.session.userId);
-  const filtered = T.filterTasks(mine, { q: filters.q }, today);
+  const filtered = T.taskCards(mine, filters, today, db.holidays);
 
   res.render('admin-my-tasks', {
     crumb: 'My Tasks', heading: 'My Tasks',
@@ -123,11 +123,12 @@ router.get('/my-tasks', (req, res) => {
 
 router.get('/review', (req, res) => {
   const { db, today, employees, decorated } = loadCommon();
-  const filtered = decorated.filter((t) => t.status === 'review');
+  const filters = T.dayRange(req.query);
+  const filtered = T.filterTasks(decorated, filters, today).filter((t) => t.status === 'review');
 
   res.render('admin-review', {
     crumb: 'Review & Approval', heading: 'Review & Approval',
-    pageUrl: pageUrl(req), filtered, employees,
+    filters, pageUrl: pageUrl(req), filtered, employees,
     detailTask: openTask(req, db, today),
     showCreateButton: true
   });
@@ -154,13 +155,14 @@ router.get('/calendar', (req, res) => {
 router.get('/missed', (req, res) => {
   const { db, today, employees, decorated } = loadCommon();
   const employeeFilter = req.query.employee || 'all';
-  const days = ['7', '30', '90'].includes(req.query.days) ? Number(req.query.days) : 0;
-  const rows = T.missedDailyEntries(decorated, { employee: employeeFilter, days, holidays: db.holidays || [] }, today);
+  const { from, to } = T.dayRange(req.query);
+  const days = !from && !to && ['7', '30', '90'].includes(req.query.days) ? Number(req.query.days) : 0;
+  const rows = T.missedDailyEntries(decorated, { employee: employeeFilter, days, from, to, holidays: db.holidays || [] }, today);
 
   res.render('admin-missed', {
     crumb: 'Missed Tasks', heading: 'Missed Daily Tasks',
     rows, byEmployee: T.missedByEmployee(rows),
-    employees, employeeFilter, days,
+    employees, employeeFilter, days, filters: { from, to, employee: employeeFilter },
     holidays: (db.holidays || []).slice().sort().reverse().map((h) => ({ date: h, label: formatIsoDate(h) })),
     trackingSince: formatIsoDate(db.missedTrackingStart || today),
     pageUrl: pageUrl(req),
@@ -240,10 +242,11 @@ router.post('/streak-requests/:id/:action(approve|reject)', (req, res) => {
 });
 
 router.get('/reports', (req, res) => {
-  const { employees, decorated } = loadCommon();
+  const { today, employees, decorated } = loadCommon();
+  const filters = T.dayRange(req.query);
   res.render('admin-reports', {
     crumb: 'Reports', heading: 'Reports',
-    reports: T.reportsData(decorated, employees), pageUrl: pageUrl(req), employees,
+    filters, reports: T.reportsData(T.filterTasks(decorated, filters, today), employees), pageUrl: pageUrl(req), employees,
     showCreateButton: true
   });
 });

@@ -98,6 +98,7 @@
       <h2>📋 Task Overview</h2>
       <%- include('partials/view-toggle', { basePath: '/admin/dashboard' }) %>
     </div>
+    <div class="day-row" id="tasks"><%- include('partials/day-bar', { anchor: 'tasks' }) %></div>
     <% if (filters.view === 'kanban') { %>
       <%- include('partials/kanban', { tasks: filtered, showAssignee: true, pageUrl: pageUrl }) %>
     <% } else { %>

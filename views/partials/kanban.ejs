@@ -29,7 +29,9 @@
                   <span class="badge p-<%= t.priority %>"><%= t.priorityText %></span>
                   <% if (typeof showAssignee !== 'undefined' && showAssignee) { %><span class="mini-avatar" title="<%= t.assigneeName %>"><%= t.assigneeInitials %></span><% } %>
                 </div>
-                <% if (t.overdue) { %>
+                <% if (t.status === 'completed' && t.lateDays) { %>
+                  <div class="kanban-card-due overdue">⏰ Done <%= t.lateDays %>d late</div>
+                <% } else if (t.overdue) { %>
                   <div class="kanban-card-due overdue"><%= t.dueLabel %> · <%= t.overdueDaysCount %>d overdue</div>
                 <% } else { %>
                   <div class="kanban-card-due">Due <%= t.dueLabel %></div>

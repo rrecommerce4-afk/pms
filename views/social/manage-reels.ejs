@@ -34,8 +34,10 @@
       <input type="search" name="q" value="<%= f.q %>" placeholder="Search title…" aria-label="Search title">
       <select class="filter-select" name="page" data-autosubmit aria-label="Page"><option value="all">All pages</option><% C.PAGES.forEach(function (p) { %><option value="<%= p.id %>" <%= f.page === p.id ? 'selected' : '' %>><%= p.shortName %></option><% }) %></select>
       <select class="filter-select" name="stage" data-autosubmit aria-label="Status"><option value="all">All statuses</option><% W.STAGES.forEach(function (s) { %><option <%= f.stage === s ? 'selected' : '' %>><%= s %></option><% }) %></select>
+      <span class="sm-dates" data-range>
       <label class="sm-muted">Created from <input type="date" name="from" value="<%= f.from %>"></label>
       <label class="sm-muted">to <input type="date" name="to" value="<%= f.to %>"></label>
+      </span>
       <button class="btn small outline" type="submit">Filter</button>
       <% if (f.q || f.page !== 'all' || f.stage !== 'all' || f.from || f.to) { %><a class="view-all" href="<%= qs({ q: '', page: '', stage: '', from: '', to: '' }) %>">Clear filters</a><% } %>
     </form>

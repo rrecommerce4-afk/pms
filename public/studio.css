@@ -637,4 +637,4 @@ body.sm-tv {
   .sm-tv-cal { overflow-x: auto; }
   .sm-tv .sm-cal { height: auto; }
 }
-
+.sm-dates { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
