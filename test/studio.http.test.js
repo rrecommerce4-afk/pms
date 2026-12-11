@@ -190,6 +190,7 @@ test('a comment shows as a notification and lifts its task to the top until the 
   await admin.post(`/admin/tasks/${id}/comment`, { text: 'Please <b>check</b>' });
   const list = (await emp.get('/employee/tasks')).text;
   assert.match(list, lifted);
+  assert.match(list, /class="tk-cmt"[^]*?cmt-badge new[^]*?New 1</, 'count on the top corner of the card');
   assert.match(list, /class="bell-type">New comment/);
   assert.match(list, /Test Admin: Please &lt;b&gt;check/);
   assert.match((await emp.get('/leaderboard')).text, /class="bell-type">New comment/, 'bell works on every page');

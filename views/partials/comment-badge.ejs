@@ -1,2 +1,2 @@
-<%# Shows that a task has comments; highlighted until this user opens the task. Needs: t. %>
-<% if (hasNewComment(t)) { %><span class="cmt-badge new">💬 New comment</span><% } else if (t.comments.length) { %><span class="cmt-badge" title="<%= t.comments.length %> comment<%= t.comments.length > 1 ? 's' : '' %>">💬 <%= t.comments.length %></span><% } %>
+<%# How many comments a task has; red with "New" until this user opens the task. Needs: t. %>
+<% if (t.comments.length) { %><span class="cmt-badge<%= hasNewComment(t) ? ' new' : '' %>" title="<%= t.comments.length %> comment<%= t.comments.length > 1 ? 's' : '' %>"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3h14a3 3 0 013 3v8a3 3 0 01-3 3h-7l-5 4.5V17H5a3 3 0 01-3-3V6a3 3 0 013-3z"/></svg><% if (hasNewComment(t)) { %>New <% } %><%= t.comments.length %></span><% } %>

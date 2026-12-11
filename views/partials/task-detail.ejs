@@ -31,7 +31,7 @@
         <a href="<%= pageUrl %>" class="close-btn" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></a>
       </div>
       <div class="detail-badges">
-        <% if (t.comments.length) { %><a class="cmt-badge new" href="#taskComments">💬 <%= t.comments.length %> comment<%= t.comments.length > 1 ? 's' : '' %></a><% } %>
+        <% if (t.comments.length) { %><a class="cmt-badge" href="#taskComments">💬 <%= t.comments.length %> comment<%= t.comments.length > 1 ? 's' : '' %></a><% } %>
         <span class="badge p-<%= t.priority %>"><%= t.priorityText %></span>
         <span class="status-pill <%= t.statusPill %>"><%= t.statusLabel %></span>
         <% if (t.recurText) { %>
