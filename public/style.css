@@ -2561,3 +2561,23 @@ img.logo-badge { background: #fff; object-fit: cover; padding: 2px; }
   .anc-row-body { flex-basis: 100%; }
   .anc-form .form-grid-2 { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
+
+/* ---------- Top bar: one floating rounded bar; search and filters are pills ---------- */
+.topbar { position: sticky; top: 12px; z-index: 30; margin: 12px 24px 0; padding: 10px 14px; gap: 14px; border: 1px solid var(--border-soft); border-radius: 20px; background: rgba(255, 255, 255, 0.86); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 8px 24px rgba(28, 27, 25, 0.08); }
+.topbar .search-box { border-radius: 999px; padding: 10px 16px; max-width: 320px; border-color: transparent; background: var(--bg); transition: max-width .25s ease, box-shadow .2s ease, background-color .2s ease, border-color .2s ease; }
+.topbar .search-box:focus-within { max-width: 420px; background: var(--surface); border-color: var(--primary); box-shadow: 0 0 0 4px var(--primary-soft); color: var(--primary); }
+.topbar .search-box input { font-size: 13.5px; }
+.topbar .filter-select { border-radius: 999px; padding-top: 9px; padding-bottom: 9px; padding-left: 15px; background-color: var(--bg); border-color: transparent; font-weight: 600; cursor: pointer; transition: background-color .2s ease, border-color .2s ease, color .2s ease, box-shadow .2s ease; }
+.topbar .filter-select:hover { border-color: var(--primary); color: var(--text); }
+.topbar .filter-select:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px var(--primary-soft); }
+/* A filter that is switched on shows in the accent colour, so it is clear the list is narrowed. */
+.topbar select.filter-select:has(option:checked:not([value="all"])), .topbar .filter-date:not([value=""]) { background-color: var(--primary-soft); border-color: var(--primary); color: var(--primary-dark); }
+.topbar .icon-btn { width: 40px; height: 40px; border-radius: 50%; border-color: transparent; background: var(--bg); position: relative; cursor: pointer; }
+.topbar .icon-btn:hover { background: var(--primary-soft); }
+.topbar .ig-btn { color: #B8437E; }
+.topbar .btn { border-radius: 999px; padding: 10px 20px 10px 12px; box-shadow: 0 6px 14px rgba(143, 74, 30, 0.25); }
+.topbar .btn svg { box-sizing: content-box; padding: 4px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); transition: transform .3s ease; }
+.topbar .btn.outline svg { background: var(--primary-soft); }
+.topbar .btn:hover svg { transform: rotate(90deg); }
+@media (max-width: 900px) { .topbar { margin: 8px 10px 0; top: 8px; border-radius: 16px; } }
+@media (prefers-reduced-motion: reduce) { .topbar .btn:hover svg { transform: none; } .topbar .search-box { transition: none; } }
