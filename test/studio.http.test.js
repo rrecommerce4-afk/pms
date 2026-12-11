@@ -1228,3 +1228,33 @@ test('All Tasks: the day picker shows only that day', async () => {
   assert.match(far.text, /name="date"[^>]*value="2001-01-01"/);
   assert.match(far.text, /data-tk-filter="all"[^>]*>All <b>0<\/b>/);
 });
+
+test('small photo copy replaces the big one only if that photo is still in use; admin only', async () => {
+  const before = { ...readDb().users.find((u) => u.id === U.other.id) };
+  const db = readDb();
+  db.users.find((u) => u.id === U.other.id).photo = '/uploads/big.jpg';
+  fs.writeFileSync(DB, JSON.stringify(db));
+  const photoOf = () => readDb().users.find((u) => u.id === U.other.id).photo;
+  const send = (c, old) => {
+    const body = new FormData();
+    body.append('old', old);
+    body.append('photo', new File(['x'], 'photo.jpg', { type: 'image/jpeg' }));
+    return fetch(`${BASE}/admin/settings/employees/${U.other.id}/photo`, { method: 'POST', headers: { cookie: c.header() }, body, redirect: 'manual' });
+  };
+  const admin = new Client(); await admin.login(U.admin);
+  const other = new Client(); await other.login(U.other);
+
+  assert.equal((await send(other, '/uploads/big.jpg')).status, 403);
+  await send(admin, '/uploads/changed-meanwhile.jpg');
+  assert.equal(photoOf(), '/uploads/big.jpg');
+  assert.equal((await send(admin, '/uploads/big.jpg')).status, 204);
+  assert.match(photoOf(), /^\/uploads\/\d+-\d+-photo\.jpg$/);
+
+  const pic = await fetch(BASE + photoOf());
+  assert.match(pic.headers.get('cache-control'), /max-age=2592000, immutable/);
+  await pic.text();
+  fs.unlinkSync(path.join(ROOT, photoOf()));
+  const after = readDb();
+  Object.assign(after.users.find((u) => u.id === U.other.id), { photo: before.photo });
+  fs.writeFileSync(DB, JSON.stringify(after));
+});

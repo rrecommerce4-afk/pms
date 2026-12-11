@@ -585,6 +585,20 @@ router.post('/settings/employees/:id/edit', photoUpload, (req, res) => {
   res.redirect('/admin/settings');
 });
 
+// The Settings page sends back a small copy of a photo saved before photos were shrunk on upload
+// (see partials/employee-modal.ejs). The big original stays in uploads/.
+router.post('/settings/employees/:id/photo', photoUpload, (req, res) => {
+  const db = load();
+  const user = db.users.find((u) => u.id === Number(req.params.id));
+  // Skipped if the photo was changed meanwhile.
+  if (user && req.file && user.photo && user.photo === req.body.old) {
+    req.file.kept = true;
+    user.photo = '/uploads/' + req.file.filename;
+    save(db);
+  }
+  res.sendStatus(204);
+});
+
 router.post('/settings/employees/:id/delete', (req, res) => {
   const db = load();
   const targetId = Number(req.params.id);

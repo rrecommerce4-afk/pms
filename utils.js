@@ -47,12 +47,13 @@ function dashboardPathForRole(role) {
   return '/employee/dashboard';
 }
 
+// A plain list, not toLocaleDateString: pages format thousands of dates and that call is ~1000x slower.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 function formatIsoDate(isoDate) {
   const [y, m, d] = isoDate.split('-').map(Number);
   const dt = new Date(y, m - 1, d);
-  const day = dt.getDate();
-  const month = dt.toLocaleDateString('en-US', { month: 'short' });
-  return `${day} ${month} ${y}`;
+  return `${dt.getDate()} ${MONTHS[dt.getMonth()]} ${y}`;
 }
 
 // Given a YYYY-MM-DD string, returns the day before it in the same format.

@@ -27,6 +27,9 @@ const PORT = process.env.PORT || 3000;
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+// Without this every task card's template is read and compiled again on every click.
+// After editing a file in views/, restart the server to see the change.
+app.enable('view cache');
 
 // Appends `task=<id>` to a page URL (path + querystring) so a list page reopens
 // the task detail slide-over pointed at that task.
@@ -42,7 +45,8 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.static(path.join(__dirname, 'public')));
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// A new upload always gets a new address, so browsers may keep the old ones.
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { maxAge: '30d', immutable: true }));
 app.use(
   session({
     secret: 'pms-secret-key-change-me',

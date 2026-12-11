@@ -162,6 +162,54 @@
       modal.classList.add('open');
     }
 
+    // Photos are only shown as small circles, but a camera photo is 10 MB and made every page that
+    // shows it slow. So a photo is made small here, before it is uploaded.
+    var MAX_PX = 800;
+    function shrink(pic, w, h) {
+      var scale = Math.min(1, MAX_PX / Math.max(w, h));
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.round(w * scale);
+      canvas.height = Math.round(h * scale);
+      var ctx = canvas.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.fillStyle = '#fff'; // JPEG has no transparency
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(pic, 0, 0, canvas.width, canvas.height);
+      return new Promise(function (done, fail) {
+        canvas.toBlob(function (b) { b ? done(new File([b], 'photo.jpg', { type: 'image/jpeg' })) : fail(); }, 'image/jpeg', 0.85);
+      });
+    }
+    var photoInput = document.getElementById('em-photo');
+    photoInput.addEventListener('change', function () {
+      var file = photoInput.files[0];
+      if (!file || file.type === 'image/gif') return; // a GIF would lose its animation
+      saveBtn.disabled = true;
+      createImageBitmap(file)
+        .then(function (pic) { return shrink(pic, pic.width, pic.height); })
+        .then(function (small) {
+          if (photoInput.files[0] !== file || small.size >= file.size) return;
+          var dt = new DataTransfer();
+          dt.items.add(small);
+          photoInput.files = dt.files;
+        })
+        .catch(function () {}) // unreadable here: upload it as it is
+        .then(function () { saveBtn.disabled = false; });
+    });
+    // Big photos already saved: send the server a small copy once, when an admin opens this page.
+    document.querySelectorAll('[data-emp-photo]').forEach(function (img) {
+      function fix() {
+        var src = img.getAttribute('src');
+        if (Math.max(img.naturalWidth, img.naturalHeight) <= MAX_PX || /.gif$/i.test(src)) return;
+        shrink(img, img.naturalWidth, img.naturalHeight).then(function (small) {
+          var data = new FormData();
+          data.append('old', src);
+          data.append('photo', small);
+          return fetch('/admin/settings/employees/' + img.dataset.empPhoto + '/photo', { method: 'POST', body: data, credentials: 'same-origin' });
+        }).catch(function () {}); // tried again on the next visit
+      }
+      if (img.complete) fix(); else img.addEventListener('load', fix);
+    });
+
     if (openAddBtn) openAddBtn.addEventListener('click', openAdd);
     document.querySelectorAll('.open-edit-employee-btn').forEach(function (btn) {
       btn.addEventListener('click', function () { openEdit(btn); });
