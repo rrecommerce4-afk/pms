@@ -1285,6 +1285,11 @@ test('announcements: employees see them only between the chosen times; admin add
   assert.ok(dash.includes(live.image));
   assert.doesNotMatch(dash, /Anc later|Anc over/);
 
+  const page = (await admin.get('/admin/announcements')).text;
+  assert.match(page, /Ends in (1 hour|\d+ minutes)/);
+  assert.match(page, /Starts in (1 hour|\d+ minutes)/);
+  assert.match(page, /Ended (1 hour|\d+ minutes) ago/);
+
   // Editing without a new picture keeps the old one; with one, replaces it.
   await send(admin, `/admin/announcements/${later.id}/edit`, form('Anc later', -HOUR, HOUR), null);
   await send(admin, `/admin/announcements/${live.id}/edit`, form('Anc live 2', -HOUR, HOUR), null);

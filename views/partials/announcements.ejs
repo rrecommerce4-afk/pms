@@ -1,26 +1,33 @@
 <%# Announcement banner on the employee dashboard; with more than one, arrows slide between them. Needs: announcements. %>
 <% if (announcements.length) { %>
 <section class="anc" aria-label="Announcements">
-  <div class="anc-track" id="ancTrack" tabindex="0">
-    <% announcements.forEach(function (a) { %><%- include('announcement-slide', { a: a }) %><% }) %>
-  </div>
-  <% if (announcements.length > 1) { %>
-    <div class="anc-nav">
-      <button type="button" data-anc="-1" aria-label="Previous announcement">‹</button>
-      <span><b id="ancNow">1</b> / <%= announcements.length %></span>
-      <button type="button" data-anc="1" aria-label="Next announcement">›</button>
+  <div class="anc-cloth">
+    <div class="anc-track" id="ancTrack" tabindex="0">
+      <% announcements.forEach(function (a) { %><%- include('announcement-slide', { a: a }) %><% }) %>
     </div>
-    <script>
-      (function () {
-        var track = document.getElementById('ancTrack'), now = document.getElementById('ancNow'), total = track.children.length;
-        function at() { return Math.round(track.scrollLeft / track.clientWidth); }
-        track.addEventListener('scroll', function () { now.textContent = at() + 1; });
-        document.querySelectorAll('[data-anc]').forEach(function (b) {
-          // After the last one, start again from the first.
-          b.addEventListener('click', function () { track.scrollTo({ left: ((at() + Number(b.dataset.anc) + total) % total) * track.clientWidth, behavior: 'smooth' }); });
-        });
-      })();
-    </script>
-  <% } %>
+    <% if (announcements.length > 1) { %>
+      <div class="anc-nav">
+        <button type="button" class="anc-arrow" data-anc="-1" aria-label="Previous announcement">‹</button>
+        <% announcements.forEach(function (a, i) { %><button type="button" class="anc-dot" data-anc-to="<%= i %>" aria-label="Announcement <%= i + 1 %> of <%= announcements.length %>"<% if (!i) { %> aria-current="true"<% } %>></button><% }) %>
+        <button type="button" class="anc-arrow" data-anc="1" aria-label="Next announcement">›</button>
+      </div>
+      <script>
+        (function () {
+          var track = document.getElementById('ancTrack'), dots = document.querySelectorAll('[data-anc-to]'), total = dots.length;
+          var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+          function at() { return Math.round(track.scrollLeft / track.clientWidth); }
+          function go(i) { track.scrollTo({ left: i * track.clientWidth, behavior: calm ? 'auto' : 'smooth' }); }
+          track.addEventListener('scroll', function () {
+            dots.forEach(function (d, i) { if (i === at()) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current'); });
+          });
+          dots.forEach(function (d, i) { d.addEventListener('click', function () { go(i); }); });
+          document.querySelectorAll('[data-anc]').forEach(function (b) {
+            // After the last one, start again from the first.
+            b.addEventListener('click', function () { go((at() + Number(b.dataset.anc) + total) % total); });
+          });
+        })();
+      </script>
+    <% } %>
+  </div>
 </section>
 <% } %>

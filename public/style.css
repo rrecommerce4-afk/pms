@@ -2467,53 +2467,91 @@ img.logo-badge { background: #fff; object-fit: cover; padding: 2px; }
 .tk-chip.comments[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); }
 @media (max-width: 720px) { .bell-panel { position: fixed; left: 12px; right: 12px; top: auto; width: auto; margin-top: 8px; } }
 
-/* ---------- Announcements: banner on the employee dashboard, admin page ---------- */
-.anc { position: relative; margin-bottom: 22px; border-radius: 20px; overflow: hidden; background: var(--surface); border: 1px solid #EBD3BF; box-shadow: 0 10px 26px rgba(60, 30, 20, .10); }
+/* ---------- Announcements: rani-pink cloth banner (pinked edge, gold hem stitch) and its admin page ---------- */
+.anc { --rani: #98164F; --rani-deep: #6E0D38; --zari: #F2C14E; container-type: inline-size; margin-bottom: 22px; filter: drop-shadow(0 8px 12px rgba(90, 15, 45, .22)); }
+/* The mask cuts the zigzag bottom edge, like cloth cut with pinking shears. */
+.anc-cloth { position: relative; overflow: hidden; padding-bottom: 32px; border-radius: 20px 20px 0 0; color: #fff; background: var(--rani); -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 18px 100%; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 18px 100%; }
+.anc-cloth::after { content: ""; position: absolute; left: 0; right: 0; bottom: 18px; height: 2px; background: repeating-linear-gradient(90deg, var(--zari) 0 12px, transparent 12px 20px); animation: anc-sew 1.3s ease-out both; }
+@keyframes anc-sew { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .anc-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .anc-track::-webkit-scrollbar { display: none; }
-.anc-track:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
-.anc-slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; display: flex; flex-direction: column; background: linear-gradient(110deg, var(--primary-soft), var(--surface) 65%); }
-.anc-media { position: relative; display: block; height: clamp(150px, 24vw, 320px); overflow: hidden; background: #2B211B; }
+.anc-track:focus-visible { outline: 2px solid var(--zari); outline-offset: -4px; border-radius: 18px; }
+.anc-slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; display: flex; flex-direction: column; }
+.anc-media { position: relative; display: block; height: clamp(130px, 25cqi, 260px); overflow: hidden; background: var(--rani-deep); }
 .anc-media[hidden] { display: none; }
+.anc-media:focus-visible { outline: 3px solid var(--zari); outline-offset: -3px; }
 .anc-media img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .anc-blur { object-fit: cover; filter: blur(22px) brightness(.75); transform: scale(1.12); }
 .anc-img { object-fit: contain; }
-.anc-body { flex: 1; display: flex; align-items: center; gap: 16px; padding: 18px 22px; }
-.anc-icon { flex-shrink: 0; width: 50px; height: 50px; border-radius: 15px; display: flex; align-items: center; justify-content: center; font-size: 24px; background: linear-gradient(135deg, #F5A95B, var(--primary)); box-shadow: 0 6px 14px rgba(181, 98, 42, .3); }
+.anc-body { flex: 1; display: flex; align-items: center; gap: 20px; padding: 20px 28px 14px; }
+.anc-icon { flex-shrink: 0; color: var(--zari); }
+.anc-icon svg { display: block; width: 42px; height: 42px; }
 .anc-copy { flex: 1; min-width: 0; }
-.anc-tag { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--primary-dark); }
-.anc-title { margin: 2px 0 0; font-family: var(--font-serif); font-size: 20px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
-.anc-text { margin: 4px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--text-muted); white-space: pre-line; overflow-wrap: anywhere; }
+.anc-title { margin: 0; font-family: var(--font-serif); font-size: 25px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; color: #fff; overflow-wrap: anywhere; }
+.anc-text { margin: 6px 0 0; max-width: 68ch; font-size: 15px; line-height: 1.5; color: #FBDFEA; white-space: pre-line; overflow-wrap: anywhere; }
 .anc-text:empty { display: none; }
-.anc-when { flex-shrink: 0; font-size: 12.5px; color: var(--text-muted); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 6px 13px; }
-.anc-nav { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 7px; font-size: 13px; color: var(--text-muted); border-top: 1px solid #EBD3BF; background: var(--surface); }
-.anc-nav button { width: 30px; height: 30px; border: 0; border-radius: 50%; font-size: 19px; line-height: 1; color: var(--primary-dark); background: var(--primary-soft); cursor: pointer; }
-.anc-nav button:hover { background: var(--primary); color: #fff; }
-.anc-nav button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* With no picture the words are the poster. */
+.anc-media[hidden] + .anc-body .anc-title { font-size: 31px; }
+.anc-media[hidden] + .anc-body .anc-icon svg { width: 56px; height: 56px; }
+/* A garment tag: pointed end with a punched hole. */
+.anc-when { position: relative; flex-shrink: 0; padding: 10px 20px 10px 40px; font-size: 12.5px; line-height: 1.35; color: var(--rani-deep); background: #FFF1CF; clip-path: polygon(20px 0, 100% 0, 100% 100%, 20px 100%, 0 50%); }
+.anc-when::before { content: ""; position: absolute; left: 18px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: var(--rani); }
+.anc-when b { display: block; font-family: var(--font-serif); font-size: 18px; font-weight: 800; white-space: nowrap; }
+.anc-nav { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: -6px; }
+.anc-nav button { display: flex; align-items: center; justify-content: center; border: 0; padding: 0; color: #fff; background: none; cursor: pointer; }
+.anc-nav button:focus-visible { outline: 2px solid var(--zari); outline-offset: 1px; }
+.anc-arrow { width: 34px; height: 34px; border-radius: 50%; font-size: 24px; line-height: 1; }
+.anc-nav .anc-arrow:hover { background: rgba(255, 255, 255, .16); }
+/* Each announcement is one stitch; the one on show is long and gold. */
+.anc-dot { height: 28px; min-width: 24px; border-radius: 6px; }
+.anc-dot::before { content: ""; width: 14px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .5); transition: width .2s ease; }
+.anc-dot[aria-current]::before { width: 28px; background: var(--zari); }
+@container (max-width: 640px) {
+  .anc-body { flex-wrap: wrap; gap: 14px; padding: 20px 20px 16px; }
+  .anc-icon svg, .anc-media[hidden] + .anc-body .anc-icon svg { width: 34px; height: 34px; }
+  .anc-copy { flex-basis: calc(100% - 48px); }
+  .anc-title { font-size: 20px; }
+  .anc-media[hidden] + .anc-body .anc-title { font-size: 24px; }
+  .anc-when { margin-left: 48px; padding-top: 7px; padding-bottom: 7px; }
+  .anc-when b { display: inline; font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { .anc-cloth::after { animation: none; } .anc-dot::before { transition: none; } }
 
-.anc-admin { display: grid; grid-template-columns: minmax(0, 460px) minmax(0, 1fr); gap: 22px; align-items: start; margin-bottom: 22px; }
-.anc-form { margin: 0; border-radius: 16px; }
+.anc-admin { display: grid; grid-template-columns: minmax(0, 470px) minmax(0, 1fr); gap: 32px; align-items: start; margin-bottom: 28px; }
+.anc-form { margin: 0; max-width: none; border-radius: 16px; }
+.anc-form h2 { font-family: var(--font-serif); font-size: 19px; font-weight: 800; margin-bottom: 16px; }
 .anc-form .field { min-width: 0; }
-.anc-hint { font-size: 12px; margin-top: 6px; }
+.anc-quick { display: flex; flex-wrap: wrap; gap: 7px; margin: -4px 0 18px; }
+.anc-quick button { font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 13px; border: 1px solid var(--border); border-radius: 999px; color: var(--text); background: var(--surface); cursor: pointer; }
+.anc-quick button:hover { border-color: var(--primary); color: var(--primary-dark); background: var(--primary-soft); }
+.anc-quick button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* The real file input covers the box, so clicking and dropping both work without script. */
+.anc-drop { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 20px 16px; border: 2px dashed #D9BFA9; border-radius: 12px; text-align: center; background: var(--bg); }
+.anc-drop:hover, .anc-drop:focus-within { border-color: var(--primary); background: var(--primary-soft); }
+.anc-drop svg { width: 30px; height: 30px; margin-bottom: 3px; color: var(--primary); }
+.anc-drop b { font-size: 13.5px; overflow-wrap: anywhere; }
+.anc-drop span { font-size: 12px; color: var(--text-muted); }
+.anc-drop input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; opacity: 0; cursor: pointer; }
 .anc-preview { position: sticky; top: 20px; }
-.anc-preview-label { font-size: 12.5px; font-weight: 700; color: var(--text-muted); margin-bottom: 10px; }
-.anc-preview .anc-media { height: 220px; }
-.anc-preview .anc-body { flex-wrap: wrap; }
-.anc-preview .anc-copy { flex-basis: calc(100% - 66px); }
-.anc-row { display: flex; align-items: center; gap: 16px; padding: 15px 24px; border-top: 1px solid var(--border-soft); }
-.anc-thumb { flex-shrink: 0; width: 96px; height: 58px; border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 24px; background: var(--primary-soft); }
+.anc-preview > h2 { margin: 4px 0 14px; font-family: var(--font-serif); font-size: 19px; font-weight: 800; }
+.anc-list > h2 { margin: 0; padding: 18px 24px 14px; font-family: var(--font-serif); font-size: 18px; font-weight: 800; }
+.anc-list { border-radius: 16px; }
+.anc-row { display: flex; align-items: center; gap: 18px; padding: 14px 24px; border-top: 1px solid var(--border-soft); }
+.anc-thumb { flex-shrink: 0; width: 144px; height: 56px; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; color: #F2C14E; background: #98164F; }
 .anc-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.anc-thumb svg { width: 28px; height: 28px; }
+.anc-list.ended .anc-thumb { filter: grayscale(1); opacity: .6; }
 .anc-row-body { flex: 1; min-width: 0; }
-.anc-row-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 700; overflow-wrap: anywhere; }
+.anc-row-title { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
 .anc-row-text { font-size: 13px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.anc-row-time { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+.anc-row-time { font-size: 12.5px; color: var(--text-muted); margin-top: 3px; }
+.anc-row-time b { margin-right: 6px; color: var(--text); }
+.anc-list.live .anc-row-time b { color: var(--success); }
+.anc-list.scheduled .anc-row-time b { color: var(--info); }
 .anc-row-actions { display: flex; align-items: center; gap: 8px; }
-@media (max-width: 900px) { .anc-admin { grid-template-columns: minmax(0, 1fr); } .anc-form { max-width: none; } .anc-preview { position: static; } }
+@media (max-width: 1000px) { .anc-admin { grid-template-columns: minmax(0, 1fr); } .anc-preview { position: static; } }
 @media (max-width: 600px) {
-  .anc-body { flex-wrap: wrap; padding: 16px; gap: 12px; }
-  .anc-icon { width: 42px; height: 42px; font-size: 20px; }
-  .anc-copy { flex-basis: calc(100% - 54px); }
-  .anc-title { font-size: 17px; }
-  .anc-row { flex-wrap: wrap; padding: 14px 16px; }
-  .anc-row-body { flex-basis: calc(100% - 112px); }
+  .anc-row { flex-wrap: wrap; gap: 12px; padding: 14px 16px; }
+  .anc-row-body { flex-basis: 100%; }
+  .anc-form .form-grid-2 { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }

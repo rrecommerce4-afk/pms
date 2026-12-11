@@ -1,16 +1,16 @@
 <%# One announcement as employees see it. Needs: a (title, text, image, endLabel). Also the live preview on the admin page. %>
+<% var ends = a.endLabel.split(', '); %>
 <article class="anc-slide">
   <a class="anc-media"<% if (a.image) { %> href="<%= a.image %>" target="_blank" rel="noopener" title="Open full picture"<% } else { %> hidden<% } %>>
     <img class="anc-blur" alt="" aria-hidden="true"<% if (a.image) { %> src="<%= a.image %>"<% } %>>
     <img class="anc-img" alt="<%= a.title %>"<% if (a.image) { %> src="<%= a.image %>"<% } %>>
   </a>
   <div class="anc-body">
-    <span class="anc-icon" aria-hidden="true">📣</span>
+    <span class="anc-icon"><%- include('announcement-icon') %></span>
     <div class="anc-copy">
-      <div class="anc-tag">Announcement</div>
       <h2 class="anc-title"><%= a.title %></h2>
       <p class="anc-text"><%= a.text %></p>
     </div>
-    <span class="anc-when">Until <b><%= a.endLabel %></b></span>
+    <div class="anc-when">Until <b data-end-day><%= ends[0] %></b> <span data-end-time><%= ends[1] %></span></div>
   </div>
 </article>
