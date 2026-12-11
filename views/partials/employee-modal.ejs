@@ -195,20 +195,27 @@
         .catch(function () {}) // unreadable here: upload it as it is
         .then(function () { saveBtn.disabled = false; });
     });
-    // Big photos already saved: send the server a small copy once, when an admin opens this page.
-    document.querySelectorAll('[data-emp-photo]').forEach(function (img) {
-      function fix() {
-        var src = img.getAttribute('src');
-        if (Math.max(img.naturalWidth, img.naturalHeight) <= MAX_PX || /.gif$/i.test(src)) return;
+    // Loads the list's photos one at a time: many 10 MB photos at once hang the browser. A big one
+    // is made small and sent to the server, so this only happens the first time.
+    var photos = Array.from(document.querySelectorAll('[data-emp-photo]'));
+    (function next() {
+      var img = photos.shift();
+      if (!img) return;
+      var src = img.dataset.src;
+      img.onload = function () {
+        img.onload = img.onerror = null;
+        if (Math.max(img.naturalWidth, img.naturalHeight) <= MAX_PX || /.gif$/i.test(src)) return next();
         shrink(img, img.naturalWidth, img.naturalHeight).then(function (small) {
+          img.src = URL.createObjectURL(small); // lets the browser drop the big one
           var data = new FormData();
           data.append('old', src);
           data.append('photo', small);
           return fetch('/admin/settings/employees/' + img.dataset.empPhoto + '/photo', { method: 'POST', body: data, credentials: 'same-origin' });
-        }).catch(function () {}); // tried again on the next visit
-      }
-      if (img.complete) fix(); else img.addEventListener('load', fix);
-    });
+        }).catch(function () {}).then(next); // a failed one is tried again on the next visit
+      };
+      img.onerror = next;
+      img.src = src;
+    })();
 
     if (openAddBtn) openAddBtn.addEventListener('click', openAdd);
     document.querySelectorAll('.open-edit-employee-btn').forEach(function (btn) {
