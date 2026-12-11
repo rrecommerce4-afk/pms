@@ -1289,9 +1289,14 @@ test('announcements: employees see them only between the chosen times; admin add
   const [live, later] = mine();
   const dash = (await emp.get('/employee/dashboard')).text;
   assert.match(dash, /Anc live/);
+  assert.match(dash, /class="anc-flag"[^]*?Important announcement/);
   assert.match(dash, /Line &lt;i&gt;one/);
   assert.ok(dash.includes(live.image));
   assert.doesNotMatch(dash, /Anc later|Anc over/);
+  assert.doesNotMatch(dash, />Until/, 'the end time stays off the banner');
+  const adminDash = (await admin.get('/admin/dashboard')).text;
+  assert.match(adminDash, /class="anc-title">Anc live/);
+  assert.doesNotMatch(adminDash, /class="anc-title">Anc (later|over)/);
 
   const page = (await admin.get('/admin/announcements')).text;
   assert.match(page, /Ends in (1 hour|\d+ minutes)/);

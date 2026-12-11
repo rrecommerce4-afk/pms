@@ -8,7 +8,7 @@ const T = require('../lib/tasks');
 const { formatIsoDate } = require('../utils');
 const upload = require('../lib/upload');
 const { registerTodoRoutes } = require('../lib/todos');
-const { listAnnouncements, isTime, nowInput } = require('../lib/announcements');
+const { listAnnouncements, liveAnnouncements, isTime, nowInput } = require('../lib/announcements');
 
 const router = express.Router();
 router.use(requireAdmin);
@@ -84,6 +84,7 @@ router.get('/dashboard', (req, res) => {
 
   res.render('admin-dashboard', {
     crumb: 'Dashboard', heading: 'Dashboard',
+    announcements: liveAnnouncements(db),
     filters, pageUrl: pageUrl(req), employees,
     summary, attention, milestones, filtered, workload, activity,
     detailTask: openTask(req, db, today),
@@ -493,7 +494,7 @@ function setImage(obj, key, file) {
 // Employee photo, shown on the TV board.
 const photoUpload = imageUpload('photo', (req, res, message) => res.redirect(settingsRedirect('employees', message)));
 
-// ---- Announcements: a banner on every employee's dashboard between two times ----
+// ---- Announcements: a banner on the employee and admin dashboards between two times ----
 
 // `form` refills the fields after a mistake, so nothing typed is lost.
 function renderAnnouncements(req, res, error, form) {

@@ -5,7 +5,7 @@
     <div>
       <div class="eyebrow-date">ADMIN OVERVIEW</div>
       <h1><%= heading %></h1>
-      <p>Announcement likhein, banner lagayein aur time chunein. Woh sabhi employees ke dashboard par dikhega.</p>
+      <p>Announcement likhein, banner lagayein aur time chunein. Woh sabke dashboard par dikhega.</p>
     </div>
   </div>
 
@@ -54,8 +54,8 @@
     </form>
 
     <div class="anc-preview" id="ancPreview" data-image="<%= form.image %>">
-      <h2>How employees will see it</h2>
-      <div class="anc"><div class="anc-cloth"><%- include('partials/announcement-slide', { a: { title: form.title || 'Your title here', text: form.text, image: form.image, endLabel: ', ' } }) %></div></div>
+      <h2>How everyone will see it</h2>
+      <div class="anc"><div class="anc-cloth"><%- include('partials/announcement-slide', { a: { title: form.title || 'Your title here', text: form.text, image: form.image } }) %></div></div>
     </div>
   </div>
 
@@ -91,11 +91,8 @@
     var get = function (id) { return document.getElementById(id); };
     var title = get('anc-title'), text = get('anc-text'), start = get('anc-start'), end = get('anc-end'), file = get('anc-image'), fileName = get('ancFile');
     function sync() {
-      var until = end.value ? new Date(end.value) : null;
       box.querySelector('.anc-title').textContent = title.value || 'Your title here';
       box.querySelector('.anc-text').textContent = text.value;
-      box.querySelector('[data-end-day]').textContent = until ? until.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-      box.querySelector('[data-end-time]').textContent = until ? until.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
       end.setCustomValidity(start.value && end.value && end.value <= start.value ? 'End time must be after the start time.' : '');
     }
     [title, text, start, end].forEach(function (el) { el.addEventListener('input', sync); });

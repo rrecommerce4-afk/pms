@@ -2478,9 +2478,9 @@ img.logo-badge { background: #fff; object-fit: cover; padding: 2px; }
 @media (max-width: 720px) { .bell-panel { position: fixed; left: 12px; right: 12px; top: auto; width: auto; margin-top: 8px; } }
 
 /* ---------- Announcements: rani-pink cloth banner (pinked edge, gold hem stitch) and its admin page ---------- */
-.anc { --rani: #98164F; --rani-deep: #6E0D38; --zari: #F2C14E; container-type: inline-size; margin-bottom: 22px; filter: drop-shadow(0 8px 12px rgba(90, 15, 45, .22)); }
+.anc { --rani: #98164F; --rani-deep: #6E0D38; --zari: #F2C14E; container-type: inline-size; margin-bottom: 22px; filter: drop-shadow(0 0 9px rgba(242, 193, 78, .75)) drop-shadow(0 8px 12px rgba(90, 15, 45, .22)); }
 /* The mask cuts the zigzag bottom edge, like cloth cut with pinking shears. */
-.anc-cloth { position: relative; overflow: hidden; padding-bottom: 32px; border-radius: 20px 20px 0 0; color: #fff; background: var(--rani); -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 18px 100%; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 18px 100%; }
+.anc-cloth { position: relative; overflow: hidden; padding-bottom: 32px; border: 3px solid var(--zari); border-bottom: 0; border-radius: 20px 20px 0 0; color: #fff; background: var(--rani); -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 18px 100%; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 18px 100%; }
 .anc-cloth::after { content: ""; position: absolute; left: 0; right: 0; bottom: 18px; height: 2px; background: repeating-linear-gradient(90deg, var(--zari) 0 12px, transparent 12px 20px); animation: anc-sew 1.3s ease-out both; }
 @keyframes anc-sew { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .anc-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
@@ -2494,19 +2494,18 @@ img.logo-badge { background: #fff; object-fit: cover; padding: 2px; }
 .anc-blur { object-fit: cover; filter: blur(22px) brightness(.75); transform: scale(1.12); }
 .anc-img { object-fit: contain; }
 .anc-body { flex: 1; display: flex; align-items: center; gap: 20px; padding: 20px 28px 14px; }
-.anc-icon { flex-shrink: 0; color: var(--zari); }
-.anc-icon svg { display: block; width: 42px; height: 42px; }
+/* The gold strip that says it matters: a ringing megaphone and a glint passing over it. */
+.anc-flag { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 10px 26px; font-family: var(--font-serif); font-size: 18px; font-weight: 800; color: var(--rani-deep); background: var(--zari); }
+.anc-flag svg { flex-shrink: 0; width: 25px; height: 25px; stroke-width: 2.2; transform-origin: 30% 60%; animation: anc-ring 2.6s ease-in-out infinite; }
+.anc-flag::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 120px; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .75), transparent); animation: anc-glint 4s ease-in-out infinite; }
+@keyframes anc-ring { 0%, 30%, 100% { transform: rotate(0); } 5%, 15%, 25% { transform: rotate(-14deg); } 10%, 20% { transform: rotate(12deg); } }
+@keyframes anc-glint { 0% { transform: translateX(-140px); } 45%, 100% { transform: translateX(110cqi); } }
 .anc-copy { flex: 1; min-width: 0; }
 .anc-title { margin: 0; font-family: var(--font-serif); font-size: 25px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; color: #fff; overflow-wrap: anywhere; }
 .anc-text { margin: 6px 0 0; max-width: 68ch; font-size: 15px; line-height: 1.5; color: #FBDFEA; white-space: pre-line; overflow-wrap: anywhere; }
 .anc-text:empty { display: none; }
 /* With no picture the words are the poster. */
 .anc-media[hidden] + .anc-body .anc-title { font-size: 31px; }
-.anc-media[hidden] + .anc-body .anc-icon svg { width: 56px; height: 56px; }
-/* A garment tag: pointed end with a punched hole. */
-.anc-when { position: relative; flex-shrink: 0; padding: 10px 20px 10px 40px; font-size: 12.5px; line-height: 1.35; color: var(--rani-deep); background: #FFF1CF; clip-path: polygon(20px 0, 100% 0, 100% 100%, 20px 100%, 0 50%); }
-.anc-when::before { content: ""; position: absolute; left: 18px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: var(--rani); }
-.anc-when b { display: block; font-family: var(--font-serif); font-size: 18px; font-weight: 800; white-space: nowrap; }
 .anc-nav { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: -6px; }
 .anc-nav button { display: flex; align-items: center; justify-content: center; border: 0; padding: 0; color: #fff; background: none; cursor: pointer; }
 .anc-nav button:focus-visible { outline: 2px solid var(--zari); outline-offset: 1px; }
@@ -2518,12 +2517,9 @@ img.logo-badge { background: #fff; object-fit: cover; padding: 2px; }
 .anc-dot[aria-current]::before { width: 28px; background: var(--zari); }
 @container (max-width: 640px) {
   .anc-body { flex-wrap: wrap; gap: 14px; padding: 20px 20px 16px; }
-  .anc-icon svg, .anc-media[hidden] + .anc-body .anc-icon svg { width: 34px; height: 34px; }
-  .anc-copy { flex-basis: calc(100% - 48px); }
+  .anc-flag { padding: 9px 20px; font-size: 16px; }
   .anc-title { font-size: 20px; }
   .anc-media[hidden] + .anc-body .anc-title { font-size: 24px; }
-  .anc-when { margin-left: 48px; padding-top: 7px; padding-bottom: 7px; }
-  .anc-when b { display: inline; font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { .anc-cloth::after { animation: none; } .anc-dot::before { transition: none; } }
 
