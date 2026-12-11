@@ -404,6 +404,21 @@ test('late claim gets a grace window from the claim time', () => {
   assert.equal(r.shoot.completion.onTime, true);
 });
 
+test('leaveDay: offered only after a missed working day broke a streak, also for several days away', () => {
+  const { leaveDay } = require('../lib/tasks');
+  const did = (...days) => [{ recurrence: 'daily', completedDates: days }];
+  const today = '2026-12-11'; // a Friday
+  assert.equal(leaveDay(did('2026-12-10'), today, [], []), null, 'streak running');
+  assert.equal(leaveDay([], today, [], []), null, 'no streak to lose');
+  assert.equal(leaveDay(did('2026-12-09'), today, [], []), '2026-12-10');
+  assert.equal(leaveDay(did('2026-12-08'), today, [], []), '2026-12-09', 'two days away: the first one');
+  assert.equal(leaveDay(did('2026-12-08'), today, ['2026-12-09'], []), '2026-12-10', 'then the next one');
+  assert.equal(leaveDay(did('2026-12-09'), today, ['2026-12-10'], []), null, 'leave asked for or holiday');
+  assert.equal(leaveDay(did('2026-12-09'), today, [], ['2026-12-10']), null, 'rejected');
+  assert.equal(leaveDay(did('2026-12-05'), '2026-12-07', [], []), null, 'Sunday is off');
+  assert.equal(leaveDay(did('2026-11-20'), today, [], []), null, 'too long ago');
+});
+
 test('birthdaysToday: matches month-day, skips inactive, keeps 29 Feb on 28 Feb in other years', () => {
   const { birthdaysToday } = require('../utils');
   const users = [

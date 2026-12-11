@@ -96,6 +96,7 @@ router.get('/dashboard', (req, res) => {
     streakSaved: justApproved.length
       ? { label: justApproved.map((r) => formatIsoDate(r.date)).join(', '), streak: T.streakStats(decorated, today, offDays).streak }
       : null,
+    leaveDay: T.leaveDay(decorated, today, offDays, myRequests.filter((r) => r.status === 'rejected').map((r) => r.date)),
     leavePending: myRequests.filter((r) => r.status === 'pending').length,
     me: { photo: (db.users.find((u) => u.id === uid) || {}).photo || '', initials: T.initials(req.session.name) },
     month: T.monthStats(decorated, today, db.holidays),

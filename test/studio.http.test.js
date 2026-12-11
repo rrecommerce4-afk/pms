@@ -309,7 +309,12 @@ test('a broken streak shows once; a leave request holds it until the admin accep
     checklist: [], files: [], comments: [], blocked: false, blockedReason: '', isMilestone: false, createdAt: new Date().toISOString(), completedAt: null });
   fs.writeFileSync(DB, JSON.stringify(db, null, 2));
   const dash = async () => (await emp.get('/employee/dashboard')).text;
+  const leaveButton = /id="openLeaveBtn"/;
 
+  const other = await as(U.other); // never had a streak to lose
+  assert.doesNotMatch((await other.get('/employee/dashboard')).text, leaveButton);
+  assert.match(await dash(), leaveButton);
+  assert.match(await dash(), new RegExp(`id="leaveDate" value="${iso(gap)}"`));
   assert.match(await dash(), /Streak broken![^]*1-day streak/);
   // Asking for leave on that day holds the streak while the admin decides.
   await emp.post('/employee/streak/leave', { date: iso(gap), reason: 'Sick' });
@@ -317,11 +322,13 @@ test('a broken streak shows once; a leave request holds it until the admin accep
   assert.equal(readDb().streakRequests.filter((r) => r.userId === U.vishnu.id).length, 1);
   assert.doesNotMatch(await dash(), /Streak broken!/);
   assert.match(await dash(), /Leave request waiting for admin/);
+  assert.doesNotMatch(await dash(), leaveButton, 'already asked');
   assert.match((await admin.get('/admin/day')).text, /Vishnu &middot; leave on[^]*Sick/);
   assert.equal((await emp.post(`/admin/streak-requests/${readDb().streakRequests.find((r) => r.userId === U.vishnu.id).id}/approve`, {})).status, 403, 'only the admin decides');
   // Rejected: the streak is broken after all, and the screen says why. Dismissing it is remembered.
   await admin.post(`/admin/streak-requests/${readDb().streakRequests.find((r) => r.userId === U.vishnu.id).id}/reject`, {});
   assert.match(await dash(), /Streak broken![^]*Admin rejected your leave request/);
+  assert.doesNotMatch(await dash(), leaveButton, 'admin already said no');
   await emp.post('/employee/streak/seen', { date: iso(gap) });
   assert.doesNotMatch(await dash(), /Streak broken!/);
   // Accepted leave is recorded as approved; junk dates and empty reasons are ignored.

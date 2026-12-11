@@ -15,10 +15,12 @@
     <div class="streak-box">
       <div class="streak-chip" id="streakChip" title="Working days in a row with at least one task finished">🔥 <%= stats.streak ? stats.streak + '-day streak' : 'Start your streak today' %></div>
       <% if (leavePending) { %><div class="streak-note">⏳ Leave request waiting for admin</div><% } %>
-      <div class="hero-pills">
-        <button type="button" class="hero-pill" data-sound-toggle></button>
-        <button type="button" class="hero-pill" id="openLeaveBtn">🛡️ On leave? Keep your streak</button>
-      </div>
+      <%# Only after a missed day broke the streak. %>
+      <% if (leaveDay) { %>
+        <div class="hero-pills">
+          <button type="button" class="hero-pill" id="openLeaveBtn">🛡️ On leave? Keep your streak</button>
+        </div>
+      <% } %>
     </div>
   </div>
 
@@ -206,6 +208,7 @@
 <%- include('partials/task-detail') %>
 <%- include('partials/additional-task-modal') %>
 
+<% if (leaveDay) { %>
 <div class="modal-backdrop" id="leave-modal">
   <div class="modal-box">
     <div class="modal-head">
@@ -216,7 +219,7 @@
       <form method="POST" action="/employee/streak/leave">
         <div class="field">
           <label for="leaveDate">Leave date</label>
-          <input type="date" name="date" id="leaveDate" value="<%= todayIso %>" required>
+          <input type="date" name="date" id="leaveDate" value="<%= leaveDay %>" required>
         </div>
         <div class="field">
           <label for="leaveReason">Reason</label>
@@ -231,6 +234,7 @@
     </div>
   </div>
 </div>
+<% } %>
 
 <%- include('partials/streak-broken') %>
 <%- include('partials/streak-saved') %>
@@ -259,6 +263,7 @@
     });
 
     var leave = document.getElementById('leave-modal');
+    if (!leave) return;
     function toggleLeave(open) { leave.classList.toggle('open', open); if (open) document.getElementById('leaveReason').focus(); }
     document.getElementById('openLeaveBtn').addEventListener('click', function () { toggleLeave(true); });
     document.getElementById('leaveClose').addEventListener('click', function () { toggleLeave(false); });
