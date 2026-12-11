@@ -104,11 +104,7 @@
                   </div>
                 </form>
               <% } else if (col.key === 'today' && t.reviewFree && (t.status === 'todo' || t.status === 'progress')) { %>
-                <form method="POST" action="/employee/tasks/<%= t.id %>/complete-direct">
-                  <input type="hidden" name="back" value="<%= pageUrl %>">
-                  <input type="hidden" name="stay" value="1">
-                  <button class="btn small" type="submit" aria-label="Mark &quot;<%= t.title %>&quot; done">✓ Done</button>
-                </form>
+                <%- include('partials/done-button', { t: t, pageUrl: pageUrl }) %>
               <% } %>
             </div>
           <% }) %>

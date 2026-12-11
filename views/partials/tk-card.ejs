@@ -1,5 +1,5 @@
 <%# One task card. Needs: t (decorated task), pile ('pending' | 'planned' | 'review' | 'done'), pageUrl.
-    Optional: showAssignee, showDelete (admin), watchOnly (no Done button). %>
+    Optional: showAssignee, showDelete (admin), watchOnly (no Start / Done button). %>
 <% var late = t.overdue && t.status !== 'review' && t.status !== 'completed'; %>
 <article class="tk-card r-<%= t.recurrence || 'none' %><%= pile === 'done' ? ' is-done' : '' %><%= late ? ' is-overdue' : '' %><%= pile === 'done' && t.lateDays ? ' is-late' : '' %><%= hasNewComment(t) ? ' has-comment' : '' %>">
   <% if (t.comments.length) { %><a class="tk-cmt" href="<%= taskUrl(pageUrl, t.id) %>#taskComments" aria-label="Read <%= hasNewComment(t) ? 'new comment' : 'comments' %> on <%= t.title %> (<%= t.comments.length %>)"><%- include('comment-badge', { t: t }) %></a><% } %>
@@ -23,12 +23,7 @@
   <div class="tk-foot">
     <span class="tk-due">📅 <%= pile === 'planned' && t.multiDay ? 'Starts ' + t.startLabel : t.dueLabel %></span>
     <% if (!locals.watchOnly && pile === 'pending' && t.reviewFree && !t.multiDay && (t.status === 'todo' || t.status === 'progress')) { %>
-      <form method="POST" action="/employee/tasks/<%= t.id %>/complete-direct">
-        <input type="hidden" name="back" value="<%= pageUrl %>">
-        <input type="hidden" name="stay" value="1">
-        <% if (t.missedDay) { %><input type="hidden" name="day" value="<%= t.missedDay %>"><% } %>
-        <button class="btn small tk-done" type="submit" aria-label="Mark &quot;<%= t.title %>&quot; done">✓ Done</button>
-      </form>
+      <%- include('done-button', { t: t, pageUrl: pageUrl }) %>
     <% } else { %>
       <a class="btn small outline" href="<%= taskUrl(pageUrl, t.id) %>"><%= pile === 'review' && locals.showDelete ? 'Review' : (pile === 'done' || pile === 'review' ? 'View' : 'Open') %></a>
     <% } %>

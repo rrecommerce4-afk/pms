@@ -300,7 +300,8 @@ router.post('/tasks/:id/start', (req, res) => {
     logActivity(db, `<b>${T.escapeHtml(req.session.name)}</b> started "${T.escapeHtml(task.title)}"`);
     save(db);
   }
-  res.redirect(T.reopenUrl(req.body.back, req.params.id));
+  // stay: the Start button on a card returns to the list instead of opening the task panel.
+  res.redirect(req.body.stay ? (req.body.back || '/employee/dashboard') : T.reopenUrl(req.body.back, req.params.id));
 });
 
 router.post('/tasks/:id/submit-review', (req, res) => {

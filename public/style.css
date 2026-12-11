@@ -2061,7 +2061,7 @@ form.inline { display: inline; }
 .tk-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 8px; border-top: 1px dashed var(--border); }
 .tk-due { font-size: 13px; font-weight: 600; color: var(--text-muted); }
 .tk-card.is-overdue .tk-due { color: var(--danger); }
-.btn.tk-done { background: linear-gradient(135deg, #4C9468, var(--success)); }
+.btn.tk-done { white-space: nowrap; background: linear-gradient(135deg, #4C9468, var(--success)); }
 .btn.tk-done:hover { background: linear-gradient(135deg, var(--success), #2F5F42); box-shadow: 0 7px 16px rgba(63, 122, 86, 0.32); }
 .tk-nomatch { text-align: center; color: var(--text-muted); font-size: 14px; padding: 30px 0; }
 

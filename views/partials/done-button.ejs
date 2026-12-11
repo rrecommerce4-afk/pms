@@ -1,0 +1,10 @@
+<%# The button that moves a review-free task on, straight from its card. Needs: t, pageUrl.
+    A task the employee added themselves is started, then completed; a Daily one from the admin (or a missed day) is one click. %>
+<% var own = t.isAdditional && !t.missedDay; var start = own && t.status === 'todo'; %>
+<% var label = start ? 'Start Task' : (own ? 'Complete Task' : 'Done'); %>
+<form method="POST" action="/employee/tasks/<%= t.id %>/<%= start ? 'start' : 'complete-direct' %>">
+  <input type="hidden" name="back" value="<%= pageUrl %>">
+  <input type="hidden" name="stay" value="1">
+  <% if (t.missedDay) { %><input type="hidden" name="day" value="<%= t.missedDay %>"><% } %>
+  <button class="btn small tk-done" type="submit" aria-label="<%= label %>: <%= t.title %>"><%= start ? '▶' : '✓' %> <%= label %></button>
+</form>

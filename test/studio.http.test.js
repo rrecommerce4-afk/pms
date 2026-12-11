@@ -237,8 +237,13 @@ test('an employee adds, edits and deletes their own tasks; repeats roll over; an
   assert.doesNotMatch((await emp.get(`/employee/tasks?task=${own.id}`)).text, /class="bell-count"/);
   assert.ok(!byTitle('Admin version')[0].adminChangeUnseen);
 
-  // One-click Done straight from To Do, and it shows on the admin's Daily Summary.
+  // An own task is started, then completed, from its card; it shows on the admin's Daily Summary.
   await emp.post('/employee/tasks', { title: 'Own quick' });
+  const quickButton = async (page) => (await emp.get(page)).text.match(new RegExp(`tasks/${byTitle('Own quick')[0].id}/(start|complete-direct)"`))[1];
+  for (const page of ['/employee/dashboard', '/employee/tasks']) assert.equal(await quickButton(page), 'start');
+  const started = await emp.post(`/employee/tasks/${byTitle('Own quick')[0].id}/start`, { stay: '1', back: '/employee/dashboard' });
+  assert.equal(started.location, '/employee/dashboard', 'starting from a card stays on the list');
+  for (const page of ['/employee/dashboard', '/employee/tasks']) assert.equal(await quickButton(page), 'complete-direct');
   const quick = await emp.post(`/employee/tasks/${byTitle('Own quick')[0].id}/complete-direct`, { stay: '1', back: '/employee/dashboard' });
   assert.equal(quick.location, '/employee/dashboard?cheer=1', 'lands back on the dashboard with the confetti flag');
   assert.equal(byTitle('Own quick')[0].status, 'completed');
