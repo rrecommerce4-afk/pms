@@ -8,6 +8,7 @@ const T = require('../lib/tasks');
 const { formatIsoDate } = require('../utils');
 const upload = require('../lib/upload');
 const { registerTodoRoutes } = require('../lib/todos');
+const { listAnnouncements, isTime, nowInput } = require('../lib/announcements');
 
 const router = express.Router();
 router.use(requireAdmin);
@@ -463,13 +464,13 @@ function settingsRedirect(tab, error) {
   return '/admin/settings' + (qs ? '?' + qs : '');
 }
 
-// Employee photo, shown on the TV board. The form is multipart, so multer also fills req.body.
-function photoUpload(req, res, next) {
-  upload.single('photo')(req, res, (err) => {
-    if (err) return res.redirect(settingsRedirect('employees', 'Photo upload failed: ' + err.message));
+// One image in a form field; fail(req, res, message) answers a bad file. The form is multipart, so multer also fills req.body.
+function imageUpload(field, fail) {
+  return (req, res, next) => upload.single(field)(req, res, (err) => {
+    if (err) return fail(req, res, 'Image upload failed: ' + err.message);
     if (req.file && !/^image\/(png|jpeg|webp|gif)$/.test(req.file.mimetype)) {
       fs.unlink(req.file.path, () => {});
-      return res.redirect(settingsRedirect('employees', 'Photo must be a PNG, JPG, WEBP or GIF image.'));
+      return fail(req, res, 'Image must be a PNG, JPG, WEBP or GIF.');
     }
     // A form refused after the upload (email in use, no department...) must not leave its file behind.
     res.on('finish', () => { if (req.file && !req.file.kept) fs.unlink(req.file.path, () => {}); });
@@ -477,13 +478,77 @@ function photoUpload(req, res, next) {
   });
 }
 
-// Points the user at the newly uploaded photo and deletes the one it replaces.
-function setPhoto(user, file) {
+function deleteImage(url) {
+  if (url) fs.unlink(path.join(__dirname, '..', 'uploads', path.basename(url)), () => {});
+}
+
+// Points obj[key] at the newly uploaded image and deletes the one it replaces.
+function setImage(obj, key, file) {
   if (!file) return;
   file.kept = true;
-  if (user.photo) fs.unlink(path.join(__dirname, '..', 'uploads', path.basename(user.photo)), () => {});
-  user.photo = '/uploads/' + file.filename;
+  deleteImage(obj[key]);
+  obj[key] = '/uploads/' + file.filename;
 }
+
+// Employee photo, shown on the TV board.
+const photoUpload = imageUpload('photo', (req, res, message) => res.redirect(settingsRedirect('employees', message)));
+
+// ---- Announcements: a banner on every employee's dashboard between two times ----
+
+// `form` refills the fields after a mistake, so nothing typed is lost.
+function renderAnnouncements(req, res, error, form) {
+  const db = load();
+  const editing = db.announcements.find((a) => a.id === Number(req.params.id || req.query.edit));
+  const now = nowInput();
+  const weekLater = new Date();
+  weekLater.setDate(weekLater.getDate() + 7);
+  res.status(error ? 400 : 200).render('admin-announcements', {
+    crumb: 'Announcements', heading: 'Announcements',
+    announcements: listAnnouncements(db), error: error || null,
+    editId: editing ? editing.id : null,
+    form: Object.assign({ title: '', text: '', image: '', startAt: now, endAt: nowInput(weekLater) }, editing, form)
+  });
+}
+
+const bannerUpload = imageUpload('image', (req, res, message) => renderAnnouncements(req, res, message, announcementForm(req)));
+
+function announcementForm(req) {
+  const val = (k) => String(req.body[k] || '').trim();
+  return { title: val('title').slice(0, 120), text: val('text').slice(0, 1000), startAt: val('startAt'), endAt: val('endAt') };
+}
+
+router.get('/announcements', (req, res) => renderAnnouncements(req, res));
+
+router.post(['/announcements', '/announcements/:id/edit'], bannerUpload, (req, res) => {
+  const form = announcementForm(req);
+  if (!form.title) return renderAnnouncements(req, res, 'Please write a title.', form);
+  if (!isTime(form.startAt) || !isTime(form.endAt)) return renderAnnouncements(req, res, 'Please choose the start and end time.', form);
+  if (form.endAt <= form.startAt) return renderAnnouncements(req, res, 'End time must be after the start time.', form);
+
+  const db = load();
+  let a = db.announcements.find((x) => x.id === Number(req.params.id));
+  if (req.params.id && !a) return res.redirect('/admin/announcements'); // deleted meanwhile
+  if (!a) {
+    a = { id: db.nextId.announcements++, image: '', createdBy: req.session.name, createdAt: new Date().toISOString() };
+    db.announcements.push(a);
+    logActivity(db, `<b>${T.escapeHtml(req.session.name)}</b> added the announcement "${T.escapeHtml(form.title)}"`);
+  }
+  Object.assign(a, form);
+  setImage(a, 'image', req.file);
+  save(db);
+  res.redirect('/admin/announcements');
+});
+
+router.post('/announcements/:id/delete', (req, res) => {
+  const db = load();
+  const a = db.announcements.find((x) => x.id === Number(req.params.id));
+  if (a) {
+    db.announcements.splice(db.announcements.indexOf(a), 1);
+    save(db);
+    deleteImage(a.image);
+  }
+  res.redirect('/admin/announcements');
+});
 
 router.get('/settings', (req, res) => {
   const db = load();
@@ -534,7 +599,7 @@ router.post('/settings/employees', photoUpload, (req, res) => {
     isDeptHead: finalRole === 'employee' && !!req.body.isDeptHead,
     active: true
   });
-  setPhoto(db.users[db.users.length - 1], req.file);
+  setImage(db.users[db.users.length - 1], 'photo', req.file);
   logActivity(db, `<b>${T.escapeHtml(req.session.name)}</b> added ${T.escapeHtml(name)} to the team`);
   save(db);
   res.redirect('/admin/settings');
@@ -578,7 +643,7 @@ router.post('/settings/employees/:id/edit', photoUpload, (req, res) => {
     user.isDeptHead = false;
   }
   if (password) user.passwordHash = bcrypt.hashSync(password, 10);
-  setPhoto(user, req.file);
+  setImage(user, 'photo', req.file);
 
   logActivity(db, `<b>${T.escapeHtml(req.session.name)}</b> updated ${T.escapeHtml(name)}'s profile`);
   save(db);

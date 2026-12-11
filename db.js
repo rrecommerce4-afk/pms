@@ -140,6 +140,8 @@ function load() {
   if (!db.missedTrackingStart) { db.missedTrackingStart = todayStr(); dirty = true; }
   db.holidays = db.holidays || [];
   db.todos = db.todos || [];
+  db.announcements = db.announcements || [];
+  if (!db.nextId.announcements) db.nextId.announcements = 1;
   if (!db.nextId.todos) db.nextId.todos = 1;
   if (catchUpDailyTasks(db.tasks, todayStr(), db.missedTrackingStart)) dirty = true;
   if (dirty) save(db);

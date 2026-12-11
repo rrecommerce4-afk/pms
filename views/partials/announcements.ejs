@@ -1,0 +1,26 @@
+<%# Announcement banner on the employee dashboard; with more than one, arrows slide between them. Needs: announcements. %>
+<% if (announcements.length) { %>
+<section class="anc" aria-label="Announcements">
+  <div class="anc-track" id="ancTrack" tabindex="0">
+    <% announcements.forEach(function (a) { %><%- include('announcement-slide', { a: a }) %><% }) %>
+  </div>
+  <% if (announcements.length > 1) { %>
+    <div class="anc-nav">
+      <button type="button" data-anc="-1" aria-label="Previous announcement">‹</button>
+      <span><b id="ancNow">1</b> / <%= announcements.length %></span>
+      <button type="button" data-anc="1" aria-label="Next announcement">›</button>
+    </div>
+    <script>
+      (function () {
+        var track = document.getElementById('ancTrack'), now = document.getElementById('ancNow'), total = track.children.length;
+        function at() { return Math.round(track.scrollLeft / track.clientWidth); }
+        track.addEventListener('scroll', function () { now.textContent = at() + 1; });
+        document.querySelectorAll('[data-anc]').forEach(function (b) {
+          // After the last one, start again from the first.
+          b.addEventListener('click', function () { track.scrollTo({ left: ((at() + Number(b.dataset.anc) + total) % total) * track.clientWidth, behavior: 'smooth' }); });
+        });
+      })();
+    </script>
+  <% } %>
+</section>
+<% } %>

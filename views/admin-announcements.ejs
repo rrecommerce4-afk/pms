@@ -1,0 +1,100 @@
+<%- include('partials/header') %>
+<% var STATE = { live: ['Live now', 's-completed'], scheduled: ['Scheduled', 's-progress'], ended: ['Ended', 's-todo'] }; %>
+<div class="container container-wide">
+  <div class="page-head">
+    <div>
+      <div class="eyebrow-date">ADMIN OVERVIEW</div>
+      <h1><%= heading %></h1>
+      <p>Announcement likhein, banner lagayein aur time chunein &mdash; woh sabhi employees ke dashboard par dikhega.</p>
+    </div>
+  </div>
+
+  <div class="anc-admin">
+    <form class="form-card anc-form" method="POST" action="/admin/announcements<%= editId ? '/' + editId + '/edit' : '' %>" enctype="multipart/form-data" id="ancForm">
+      <h2><%= editId ? 'Edit announcement' : 'New announcement' %></h2>
+      <p class="form-sub">It shows on every employee's dashboard between the start and end time.</p>
+      <% if (error) { %><div class="error" role="alert"><%= error %></div><% } %>
+      <div class="field">
+        <label for="anc-title">Title</label>
+        <input type="text" name="title" id="anc-title" maxlength="120" value="<%= form.title %>" placeholder="e.g. Office closed on Friday" required>
+      </div>
+      <div class="field">
+        <label for="anc-text">Message (optional)</label>
+        <textarea name="text" id="anc-text" maxlength="1000" rows="4" placeholder="Details for the team..."><%= form.text %></textarea>
+      </div>
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="anc-start">Show from</label>
+          <input type="datetime-local" name="startAt" id="anc-start" value="<%= form.startAt %>" required>
+        </div>
+        <div class="field">
+          <label for="anc-end">Hide after</label>
+          <input type="datetime-local" name="endAt" id="anc-end" value="<%= form.endAt %>" required>
+        </div>
+      </div>
+      <%# Last in the form: if the picture is refused, everything typed above has already reached the server. %>
+      <div class="field">
+        <label for="anc-image">Banner image (optional)</label>
+        <input type="file" name="image" id="anc-image" accept="image/png,image/jpeg,image/webp,image/gif">
+        <div class="helper-text anc-hint">Wide picture looks best, about 1600 &times; 500.<%= form.image ? ' Leave empty to keep the current banner.' : '' %></div>
+      </div>
+      <div class="emp-form-actions">
+        <% if (editId) { %><a class="btn outline" href="/admin/announcements">Cancel</a><% } %>
+        <button class="btn" type="submit"><%= editId ? 'Save changes' : 'Publish announcement' %></button>
+      </div>
+    </form>
+
+    <div class="anc-preview" id="ancPreview">
+      <div class="anc-preview-label">👀 Preview &mdash; employees will see this</div>
+      <div class="anc"><%- include('partials/announcement-slide', { a: { title: form.title || 'Your title here', text: form.text, image: form.image, endLabel: '' } }) %></div>
+    </div>
+  </div>
+
+  <div class="list-card">
+    <div class="list-card-head section-card-head"><h2>All announcements <span class="tag-count"><%= announcements.length %></span></h2></div>
+    <% if (!announcements.length) { %>
+      <div class="empty-state"><div class="empty-state-title">Abhi koi announcement nahi hai</div></div>
+    <% } %>
+    <% announcements.forEach(function (a) { %>
+      <div class="anc-row">
+        <div class="anc-thumb"><% if (a.image) { %><img src="<%= a.image %>" alt="" loading="lazy"><% } else { %>📣<% } %></div>
+        <div class="anc-row-body">
+          <div class="anc-row-title"><%= a.title %> <span class="status-pill <%= STATE[a.state][1] %>"><%= STATE[a.state][0] %></span></div>
+          <% if (a.text) { %><div class="anc-row-text"><%= a.text %></div><% } %>
+          <div class="anc-row-time">🕒 <%= a.startLabel %> &rarr; <%= a.endLabel %> &middot; by <%= a.createdBy %></div>
+        </div>
+        <div class="anc-row-actions">
+          <a class="btn small outline" href="/admin/announcements?edit=<%= a.id %>" aria-label="Edit <%= a.title %>">Edit</a>
+          <form method="POST" action="/admin/announcements/<%= a.id %>/delete" onsubmit="return confirm('Delete this announcement permanently?');">
+            <button class="btn small soft-danger" type="submit" aria-label="Delete <%= a.title %>">Delete</button>
+          </form>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+</div>
+<script>
+  // Live preview while typing.
+  (function () {
+    var box = document.getElementById('ancPreview');
+    var get = function (id) { return document.getElementById(id); };
+    var title = get('anc-title'), text = get('anc-text'), start = get('anc-start'), end = get('anc-end'), file = get('anc-image');
+    function sync() {
+      box.querySelector('.anc-title').textContent = title.value || 'Your title here';
+      box.querySelector('.anc-text').textContent = text.value;
+      box.querySelector('.anc-when b').textContent = end.value ? new Date(end.value).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+      end.setCustomValidity(start.value && end.value && end.value <= start.value ? 'End time must be after the start time.' : '');
+    }
+    [title, text, start, end].forEach(function (el) { el.addEventListener('input', sync); });
+    file.addEventListener('change', function () {
+      var f = file.files[0];
+      if (!f) return;
+      var url = URL.createObjectURL(f), media = box.querySelector('.anc-media');
+      media.querySelectorAll('img').forEach(function (i) { i.src = url; });
+      media.href = url;
+      media.hidden = false;
+    });
+    sync();
+  })();
+</script>
+<%- include('partials/footer') %>

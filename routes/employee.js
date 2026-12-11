@@ -4,6 +4,7 @@ const { requireEmployee, requireEmployeeOrAdmin } = require('../middleware/auth'
 const { greetingWord, firstName, addDays, formatIsoDate } = require('../utils');
 const T = require('../lib/tasks');
 const { registerTodoRoutes } = require('../lib/todos');
+const { liveAnnouncements } = require('../lib/announcements');
 
 const router = express.Router();
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -81,6 +82,7 @@ router.get('/dashboard', (req, res) => {
     crumb: 'Dashboard',
     heading: `${greetingWord()}, ${firstName(req.session.name)}`,
     filters, pageUrl: pageUrl(req),
+    announcements: liveAnnouncements(db),
     summary: T.employeeSummaryCards(decorated),
     milestones: T.milestoneTasks(decorated),
     focus: T.todaysFocus(decorated, today),

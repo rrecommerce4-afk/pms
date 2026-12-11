@@ -63,6 +63,10 @@
           Daily Summary
           <% if (typeof navCounts !== 'undefined' && navCounts.leave) { %><span class="tag-count" title="Streak leave requests waiting"><%= navCounts.leave %></span><% } %>
         </a>
+        <a class="nav-link <%= path && path.startsWith('/admin/announcements') ? 'active' : '' %>" href="/admin/announcements">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 001 1h3l9 5V5L7 10H4a1 1 0 00-1 1zM19.5 9a4 4 0 010 6M7 14l1 6h3l-1-4.5"/></svg>
+          Announcements
+        </a>
         <a class="nav-link <%= path && path.startsWith('/admin/missed') ? 'active' : '' %>" href="/admin/missed">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           Missed Tasks

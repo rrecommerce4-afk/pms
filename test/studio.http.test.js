@@ -140,7 +140,7 @@ test('existing login, logout and role dashboards still work', async () => {
   assert.equal(bad.status, 200);
   assert.match(bad.text, /Invalid email or password/);
   const routes = {
-    admin: ['/admin/dashboard', '/admin/tasks', '/admin/my-tasks', '/admin/todos', '/admin/review', '/admin/calendar', '/admin/missed', '/admin/workload', '/admin/reports', '/admin/settings', '/admin/settings?tab=departments', '/admin/day', '/admin/preview', '/admin/preview?show=broken', '/admin/preview?show=rejected', '/admin/preview?show=saved', '/admin/dashboard?view=kanban'],
+    admin: ['/admin/dashboard', '/admin/tasks', '/admin/my-tasks', '/admin/todos', '/admin/review', '/admin/calendar', '/admin/announcements', '/admin/missed', '/admin/workload', '/admin/reports', '/admin/settings', '/admin/settings?tab=departments', '/admin/day', '/admin/preview', '/admin/preview?show=broken', '/admin/preview?show=rejected', '/admin/preview?show=saved', '/admin/dashboard?view=kanban'],
     bansi: ['/employee/dashboard', '/employee/tasks', '/employee/todos', '/employee/calendar', '/employee/submitted', '/employee/completed', '/employee/tasks?view=kanban', '/employee/dashboard?view=kanban'],
     head: ['/employee/dashboard', '/employee/department'],
     viewer: ['/viewer/dashboard', '/viewer/tracker']
@@ -1249,6 +1249,58 @@ test('My Profile: each person fills in their own details; bad values are dropped
   assert.equal(u.bloodGroup, '');
   assert.equal(u.birthday, '');
   assert.equal(u.role, 'employee');
+});
+
+test('announcements: employees see them only between the chosen times; admin adds, edits and deletes', async () => {
+  const admin = new Client(); await admin.login(U.admin);
+  const emp = new Client(); await emp.login(U.other);
+  const send = (c, url, fields, type = 'image/png') => {
+    const body = new FormData();
+    Object.entries(fields).forEach(([k, v]) => body.append(k, v));
+    if (type) body.append('image', new File(['x'], 'banner.png', { type }));
+    return fetch(BASE + url, { method: 'POST', headers: { cookie: c.header() }, body, redirect: 'manual' });
+  };
+  const form = (title, from, to) => ({ title, text: 'Line <i>one</i>', startAt: localInput(from), endAt: localInput(to) });
+  const mine = () => readDb().announcements.filter((a) => a.title.startsWith('Anc '));
+  const onDisk = (url) => fs.existsSync(path.join(ROOT, url));
+  const uploads = () => fs.readdirSync(path.join(ROOT, 'uploads')).filter((f) => f.endsWith('-banner.png')).length;
+  const startFiles = uploads();
+
+  assert.equal((await send(emp, '/admin/announcements', form('Anc sneaky', -HOUR, HOUR))).status, 403);
+  await send(admin, '/admin/announcements', form('Anc live', -HOUR, HOUR));
+  await send(admin, '/admin/announcements', form('Anc later', HOUR, 2 * HOUR), null);
+  await send(admin, '/admin/announcements', form('Anc over', -2 * HOUR, -HOUR), null);
+  // Refused: end before start, no title, not a picture. What was typed comes back; nothing is saved or left on disk.
+  const bad = await send(admin, '/admin/announcements', form('Anc backwards', HOUR, -HOUR));
+  assert.equal(bad.status, 400);
+  assert.match(await bad.text(), /value="Anc backwards"/);
+  assert.equal((await send(admin, '/admin/announcements', form(' ', -HOUR, HOUR))).status, 400);
+  assert.equal((await send(admin, '/admin/announcements', form('Anc html', -HOUR, HOUR), 'text/html')).status, 400);
+  assert.deepEqual(mine().map((a) => a.title), ['Anc live', 'Anc later', 'Anc over']);
+
+  const [live, later] = mine();
+  const dash = (await emp.get('/employee/dashboard')).text;
+  assert.match(dash, /Anc live/);
+  assert.match(dash, /Line &lt;i&gt;one/);
+  assert.ok(dash.includes(live.image));
+  assert.doesNotMatch(dash, /Anc later|Anc over/);
+
+  // Editing without a new picture keeps the old one; with one, replaces it.
+  await send(admin, `/admin/announcements/${later.id}/edit`, form('Anc later', -HOUR, HOUR), null);
+  await send(admin, `/admin/announcements/${live.id}/edit`, form('Anc live 2', -HOUR, HOUR), null);
+  assert.equal(mine()[0].image, live.image);
+  const two = (await emp.get('/employee/dashboard')).text;
+  assert.match(two, /Anc live 2/);
+  assert.match(two, /data-anc="1"/, 'arrows once there are two');
+  await send(admin, `/admin/announcements/${live.id}/edit`, form('Anc live 2', -HOUR, HOUR));
+  assert.notEqual(mine()[0].image, live.image);
+  assert.ok(onDisk(mine()[0].image));
+
+  for (const a of mine()) await admin.post(`/admin/announcements/${a.id}/delete`, {});
+  assert.equal(mine().length, 0);
+  assert.doesNotMatch((await emp.get('/employee/dashboard')).text, /class="anc"/);
+  await new Promise((r) => setTimeout(r, 200)); // files are removed in the background
+  assert.equal(uploads(), startFiles, 'no pictures left behind');
 });
 
 test('All Tasks: the day picker shows only that day', async () => {
