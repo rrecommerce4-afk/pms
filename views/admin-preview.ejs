@@ -13,10 +13,12 @@
       <a class="btn" href="/admin/preview?show=broken">😭 Streak broken</a>
       <a class="btn outline" href="/admin/preview?show=rejected">💔 Streak broken (leave rejected)</a>
       <a class="btn outline" href="/admin/preview?show=saved">🛡️ Leave approved</a>
+      <a class="btn outline" href="/admin/preview?show=birthday">🎂 Birthday party</a>
       <button type="button" class="btn outline" data-cheer-now>🎉 Task done</button>
     </div>
   </div>
 </div>
+<% if (showBirthday) { %><%- include('partials/birthday') %><% } %>
 <%- include('partials/streak-broken') %>
 <%- include('partials/streak-saved') %>
 <%- include('partials/footer') %>

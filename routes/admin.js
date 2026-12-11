@@ -5,7 +5,7 @@ const path = require('path');
 const { load, save, todayStr, logActivity, uniqueSlug, BADGE_COLORS } = require('../db');
 const { requireAdmin } = require('../middleware/auth');
 const T = require('../lib/tasks');
-const { formatIsoDate } = require('../utils');
+const { formatIsoDate, firstName } = require('../utils');
 const upload = require('../lib/upload');
 const { registerTodoRoutes } = require('../lib/todos');
 const { listAnnouncements, liveAnnouncements, isTime, nowInput } = require('../lib/announcements');
@@ -236,8 +236,12 @@ router.get('/day', (req, res) => {
 router.get('/preview', (req, res) => {
   const show = req.query.show;
   const day = T.isoFromDate(new Date(Date.now() - 86400000));
+  const wish = (fromId, name, text) => ({ fromId, name, initials: T.initials(name), photo: '', text, loved: false });
+  const birthday = { id: req.session.userId, name: req.session.name, first: firstName(req.session.name), initials: T.initials(req.session.name), photo: '', team: 8,
+    wishes: [wish(-1, 'First teammate', 'Happy birthday! Have a great year ahead 🎉'), wish(-2, 'Second teammate', 'Janamdin mubarak! 🎂'), wish(-3, 'Third teammate', 'Party kab hai? 😄')] };
   res.render('admin-preview', {
     crumb: 'Animation Preview', heading: 'Animation Preview', preview: true,
+    showBirthday: show === 'birthday', birthdays: show === 'birthday' ? [birthday] : [],
     streakBroken: show === 'broken' || show === 'rejected'
       ? { date: day, label: formatIsoDate(day), lost: 5, rejected: show === 'rejected' } : null,
     streakSaved: show === 'saved' ? { label: formatIsoDate(day), streak: 5 } : null

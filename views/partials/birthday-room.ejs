@@ -1,0 +1,39 @@
+<%# Inside the birthday party: the cake and the wishes for one person. Needs: b (a party from lib/birthdays.js).
+    The parts marked data-bd-live are refreshed while the party is open (public/birthday.js). %>
+<% var isMe = b.id === userId, mine = b.wishes.find(function (w) { return w.fromId === userId; }); %>
+<section class="bd-room" data-room="<%= b.id %>" data-line="<%= partyLine(b, userId) %>">
+  <div class="bd-stage">
+    <div class="bd-face"><span class="bd-crown" aria-hidden="true">👑</span><span class="bday-av"><% if (b.photo) { %><img src="<%= b.photo %>" alt=""><% } else { %><%= b.initials %><% } %></span></div>
+    <h2 class="bd-title">Happy Birthday, <%= b.first %>!</h2>
+    <div class="bd-cake-box" data-bd-live="cake"><%- include('birthday-cake', { b: b }) %></div>
+    <div class="bd-table">
+      <% if (isMe) { %><button type="button" class="bd-btn" data-bd-blow>🌬️ Blow out the candles</button>
+      <% } else { %><p>Tap anywhere to pop confetti</p><% } %>
+    </div>
+  </div>
+  <div class="bd-panel">
+    <h3 tabindex="-1"><%= isMe ? 'Wishes for you' : 'Wishes for ' + b.first %></h3>
+    <div class="bd-wishes" data-bd-live="wishes">
+      <% if (!b.wishes.length) { %><p class="bd-none"><%= isMe ? 'Your team is just getting started. New wishes show up here by themselves.' : 'No wishes yet. Yours can be the first.' %></p><% } %>
+      <% b.wishes.slice().reverse().forEach(function (w) { %>
+        <div class="bd-wish">
+          <span class="bday-av"><% if (w.photo) { %><img src="<%= w.photo %>" alt=""><% } else { %><%= w.initials %><% } %></span>
+          <div class="bd-wish-text"><b><%= w.name %></b><p><%= w.text %></p><% if (w.loved && !isMe) { %><small>❤️ <%= b.first %> says thank you</small><% } %></div>
+          <% if (isMe) { %><button type="button" class="bd-heart<%= w.loved ? ' on' : '' %>" data-bd-thanks="<%= w.fromId %>" aria-pressed="<%= w.loved %>" aria-label="Thank <%= w.name %>">❤️</button><% } %>
+        </div>
+      <% }) %>
+      <% if (isMe && b.wishes.some(function (w) { return !w.loved; })) { %><button type="button" class="bd-btn small" data-bd-thanks="">Thank everyone ❤️</button><% } %>
+    </div>
+    <% if (!isMe) { %>
+      <form class="bd-form" method="POST" action="/birthday/<%= b.id %>/wish">
+        <label for="bdText<%= b.id %>">Your wish</label>
+        <div class="bd-chips">
+          <% ['Happy birthday! Have a great year ahead 🎉', 'Janamdin mubarak! 🎂', 'Party kab hai? 😄', 'Stay happy, keep smiling 😊'].forEach(function (c) { %><button type="button" data-bd-chip="<%= c %>"><%= c %></button><% }) %>
+        </div>
+        <textarea id="bdText<%= b.id %>" name="text" rows="2" maxlength="200" required placeholder="Write something nice for <%= b.first %>"><%= mine ? mine.text : '' %></textarea>
+        <button type="submit" class="bd-btn"><%= mine ? 'Change my wish' : '🕯️ Light my candle' %></button>
+        <p class="bd-msg" role="status"></p>
+      </form>
+    <% } %>
+  </div>
+</section>

@@ -1,0 +1,37 @@
+<%# The birthday cake. Needs: b (a party from lib/birthdays.js). One candle per teammate, lit once they sent
+    a wish, and a tall one in the middle from Raja Rani that is always lit. %>
+<%
+  var bcCount = Math.min(Math.max(b.team, b.wishes.length), 40) + 1, bcMid = Math.floor(bcCount / 2);
+  var bcGap = bcCount > 1 ? Math.min(176 / (bcCount - 1), 26) : 0, bcWide = Math.max(3, Math.min(8, bcGap * .62));
+  var bcColors = ['#FFB81C', '#FFF4DC', '#7CC79A', '#FF9EC4'];
+  var bcLit = 0;
+%>
+<svg class="bd-cake" viewBox="0 0 400 330" aria-hidden="true">
+  <ellipse cx="200" cy="308" rx="190" ry="20" fill="#fff"/>
+  <ellipse cx="200" cy="304" rx="172" ry="14" fill="#F3DDBE"/>
+  <rect x="48" y="206" width="304" height="100" rx="16" fill="#FFF4DC"/>
+  <% for (var i = 0; i < 14; i++) { %><rect x="<%= 48 + i * 21.7 %>" y="206" width="22" height="<%= [30, 46, 24, 38, 28, 52, 26][i % 7] %>" rx="11" fill="#FFB81C"/><% } %>
+  <rect x="48" y="206" width="304" height="20" rx="10" fill="#FFB81C"/>
+  <% for (var i = 0; i < 16; i++) { %><circle cx="<%= 56 + i * 19.2 %>" cy="302" r="9" fill="<%= i % 2 ? '#FF8A1F' : '#C9155F' %>"/><% } %>
+  <rect x="96" y="128" width="208" height="84" rx="14" fill="#E83E8C"/>
+  <% for (var i = 0; i < 10; i++) { %><rect x="<%= 96 + i * 20.8 %>" y="128" width="21" height="<%= [26, 40, 22, 34, 46][i % 5] %>" rx="10.5" fill="#FFF4DC"/><% } %>
+  <rect x="96" y="128" width="208" height="18" rx="9" fill="#FFF4DC"/>
+  <% for (var i = 0; i < 12; i++) { %><circle cx="<%= 104 + i * 17.5 %>" cy="208" r="7" fill="<%= i % 2 ? '#FFB81C' : '#FF8A1F' %>"/><% } %>
+  <% for (var i = 0; i < bcCount; i++) {
+       var big = i === bcMid, wish = big ? null : b.wishes[bcLit], lit = big || !!wish;
+       if (!big) bcLit++;
+       var tall = big ? 62 : 44, w = big ? bcWide + 3 : bcWide, foot = i % 2 && !big ? 130 : 136; %>
+    <g transform="translate(<%= (200 + (i - bcMid) * bcGap - (bcCount % 2 ? 0 : -bcGap / 2)).toFixed(1) %> <%= foot - tall %>)">
+      <rect x="<%= -w / 2 %>" y="0" width="<%= w %>" height="<%= tall %>" rx="<%= w / 2 %>" fill="<%= lit ? bcColors[big ? 0 : i % 4] : '#B98BA0' %>"/>
+      <path d="M0 0v-5" stroke="#4A0B2B" stroke-width="1.6"/>
+      <% if (lit) { %>
+        <g class="bd-flame" style="--d:-<%= (i * .37 % 1.4).toFixed(2) %>s">
+          <circle r="15" cy="-13" fill="#FFB81C" opacity=".28"/>
+          <path d="M0 -26C8 -15 7 -4 0 -4C-7 -4 -8 -15 0 -26Z" fill="#FF8A1F"/>
+          <path d="M0 -18C4 -12 4 -5 0 -5C-4 -5 -4 -12 0 -18Z" fill="#FFF3B0"/>
+        </g>
+        <path class="bd-smoke" d="M0 -6q-7 -9 0 -18t0 -18t0 -18" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+      <% } %>
+    </g>
+  <% } %>
+</svg>

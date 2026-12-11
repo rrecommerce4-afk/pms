@@ -1,48 +1,34 @@
-<%# Birthday party: a banner on every page while someone has a birthday today (from server.js: birthdays),
-    and for the birthday person a full-screen celebration once a day per browser. %>
-<% if (typeof birthdays !== 'undefined' && birthdays.length) {
-  var first = function (n) { return String(n || '').trim().split(/\s+/)[0]; };
-  var joinNames = function (list) { var f = list.map(function (b) { return first(b.name); }); return f.length < 2 ? f.join('') : f.slice(0, -1).join(', ') + ' & ' + f[f.length - 1]; };
-  var me = birthdays.find(function (b) { return b.id === userId; });
-  var others = birthdays.filter(function (b) { return b !== me; });
-  var initials = function (n) { return String(n || '?').trim().split(/\s+/).map(function (p) { return p.charAt(0).toUpperCase(); }).slice(0, 2).join(''); };
+<%# Birthday today (dashboards only): a banner, and the full-screen party it opens. For the birthday person the
+    party opens by itself once a day. Needs: birthdays (lib/birthdays.js). Optional: preview (nothing is saved). %>
+<% if (birthdays.length) {
+  var bdMe = birthdays.find(function (b) { return b.id === userId; });
+  var bdAll = bdMe ? [bdMe].concat(birthdays.filter(function (b) { return b !== bdMe; })) : birthdays;
+  var bdTop = bdAll[0];
+  var bdNames = bdMe ? bdMe.first : bdAll.map(function (b) { return b.first; }).join(' & ');
+  var bdWished = bdTop.wishes.some(function (w) { return w.fromId === userId; });
 %>
-<div class="bday-banner" role="status">
-  <%- include('confetti', { n: 36 }) %>
-  <div class="bday-bunting" aria-hidden="true"><% for (var f = 0; f < 24; f++) { %><i style="--c:<%= ['#fcbf49', '#ff6fb5', '#7dd3fc', '#a7f3d0', '#f77f00'][f % 5] %>"></i><% } %></div>
-  <div class="bday-avatars">
-    <% birthdays.forEach(function (b) { %><span class="bday-av" title="<%= b.name %>"><% if (b.photo) { %><img src="<%= b.photo %>" alt=""><% } else { %><%= initials(b.name) %><% } %></span><% }) %>
+<section class="bd-banner" aria-label="Birthday today">
+  <div class="bd-toran" aria-hidden="true"></div>
+  <div class="bd-faces"><% (bdMe ? [bdMe] : bdAll).forEach(function (b) { %><div class="bd-face"><span class="bd-crown" aria-hidden="true">👑</span><span class="bday-av"><% if (b.photo) { %><img src="<%= b.photo %>" alt=""><% } else { %><%= b.initials %><% } %></span></div><% }) %></div>
+  <div class="bd-say">
+    <h2 class="bd-title">Happy Birthday, <%= bdNames %>!</h2>
+    <p data-bd-line><%= !bdMe && bdAll.length > 1 ? bdAll.length + ' cakes today. Light a candle on each one.' : partyLine(bdTop, userId) %></p>
   </div>
-  <div class="bday-text">
-    <% if (me) { %>
-      <b>Happy Birthday, <%= first(me.name) %>! 🎂</b>
-      <span>The whole Raja Rani family wishes you a fantastic year ahead 🎉<%= others.length ? ' Also celebrating today: ' + joinNames(others) + '!' : '' %></span>
-    <% } else { %>
-      <b>🎂 Happy Birthday, <%= joinNames(birthdays) %>!</b>
-      <span>Today is <%= birthdays.length > 1 ? 'their' : first(birthdays[0].name) + '’s' %> special day. Don’t forget to wish them! 🎉</span>
-    <% } %>
-  </div>
-  <div class="bday-balloons" aria-hidden="true"><span>🎈</span><span>🎁</span><span>🎈</span></div>
-</div>
-<% if (me) { %>
-<div class="bday-party" id="bdayParty" role="dialog" aria-modal="true" aria-labelledby="bdayPartyTitle" hidden>
-  <%- include('confetti', { n: 90, balloons: 10 }) %>
-  <div class="bday-cake" aria-hidden="true">🎂</div>
-  <h2 id="bdayPartyTitle">Happy Birthday, <%= first(me.name) %>!</h2>
-  <p>Wishing you lots of happiness, success and cake today. The whole Raja Rani family is celebrating with you! 🥳</p>
-  <button class="btn" type="button" data-bday-close>Thank you! 🎉</button>
-</div>
-<script>
-  (function () {
-    var el = document.getElementById('bdayParty'), key = 'pmsBdayParty', day = new Date().toDateString();
-    try { if (localStorage.getItem(key) === day) return; } catch (e) {}
-    var btn = el.querySelector('[data-bday-close]');
-    function close() { el.hidden = true; try { localStorage.setItem(key, day); } catch (e) {} document.removeEventListener('keydown', esc); }
-    function esc(e) { if (e.key === 'Escape') close(); }
-    el.hidden = false; btn.focus();
-    btn.addEventListener('click', close);
-    document.addEventListener('keydown', esc);
-  })();
-</script>
-<% } %>
+  <div class="bd-cake-box" data-bd-cake><%- include('birthday-cake', { b: bdTop }) %></div>
+  <button type="button" class="bd-btn" data-bd-open><%= bdMe ? '🎂 Open my party' : (bdWished ? '🎂 See the party' : '🎉 Celebrate') %></button>
+</section>
+<dialog class="bd-party" id="bdParty" aria-label="Birthday party"<% if (bdMe) { %> data-me="<%= userId %>"<% } %><% if (locals.preview) { %> data-preview<% } %>>
+  <div class="bd-toran" aria-hidden="true"></div>
+  <% if (bdAll.length > 1) { %><div class="bd-tabs"><% bdAll.forEach(function (b, i) { %><button type="button" data-bd-tab="<%= b.id %>" aria-pressed="<%= !i %>"><%= b === bdMe ? 'My cake' : b.first %></button><% }) %></div><% } %>
+  <% bdAll.forEach(function (b) { %><div data-bd-room-box="<%= b.id %>"<% if (b !== bdTop) { %> hidden<% } %>><%- include('birthday-room', { b: b }) %></div><% }) %>
+  <% if (bdMe) { %>
+    <div class="bd-dark">
+      <p><%= bdMe.first %>, someone switched off the lights&hellip;</p>
+      <button type="button" class="bd-btn" data-bd-lights>💡 Turn on the lights</button>
+    </div>
+  <% } %>
+  <canvas aria-hidden="true"></canvas>
+  <button type="button" class="bd-close" data-bd-close aria-label="Close the party">&times;</button>
+</dialog>
+<script src="/birthday.js" defer></script>
 <% } %>

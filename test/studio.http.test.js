@@ -1259,6 +1259,52 @@ test('My Profile: each person fills in their own details; bad values are dropped
   assert.equal(u.role, 'employee');
 });
 
+test('Birthday: only on the dashboards; teammates wish once, the birthday person thanks them', async () => {
+  const today = new Date(Date.now() + 5.5 * HOUR).toISOString().slice(0, 10);
+  const saved = readDb();
+  saved.users.find((u) => u.id === U.other.id).birthday = '1996' + today.slice(4);
+  fs.writeFileSync(DB, JSON.stringify(saved));
+  const star = new Client(); await star.login(U.other);
+  const mate = new Client(); await mate.login(U.bansi);
+  const admin = new Client(); await admin.login(U.admin);
+  const viewer = new Client(); await viewer.login(U.viewer);
+  const at = '/birthday/' + U.other.id;
+  const wishes = () => (readDb().birthdayWishes || []).filter((w) => w.toId === U.other.id);
+  try {
+    for (const [c, p] of [[mate, '/employee/dashboard'], [admin, '/admin/dashboard'], [viewer, '/viewer/dashboard'], [star, '/employee/dashboard']]) {
+      const html = (await c.get(p)).text;
+      assert.ok(html.includes('id="bdParty"') && html.includes('data-room="' + U.other.id + '"'), p);
+      assert.equal(html.includes('data-bd-lights'), c === star, 'the surprise is only for the birthday person');
+    }
+    for (const [c, p] of [[mate, '/employee/tasks'], [admin, '/admin/tasks'], [admin, '/admin/late'], [viewer, '/viewer/tracker'], [mate, '/leaderboard']]) {
+      assert.ok(!(await c.get(p)).text.includes('bd-banner'), p);
+    }
+    assert.equal((await new Client().post(at + '/wish', { text: 'hi' })).location, '/login');
+    assert.equal((await star.post(at + '/wish', { text: 'me' })).status, 400, 'not to yourself');
+    assert.equal((await mate.post(at + '/wish', { text: '   ' })).status, 400);
+    assert.equal((await mate.post('/birthday/' + U.vishnu.id + '/wish', { text: 'hi' })).status, 404, 'no birthday today');
+    assert.equal(wishes().length, 0);
+    await mate.post(at + '/wish', { text: 'first' });
+    const room = await mate.post(at + '/wish', { text: '<b>Happy</b> ' + 'x'.repeat(300) });
+    assert.ok(room.text.includes('&lt;b&gt;Happy') && !room.text.includes('<b>Happy'));
+    assert.equal(wishes().length, 1, 'a second wish replaces the first');
+    assert.equal(wishes()[0].text.length, 200);
+    await viewer.post(at + '/wish', { text: 'from the viewer' });
+    assert.equal((await mate.post(at + '/thanks', {})).status, 403);
+    await star.post(at + '/thanks', { from: U.bansi.id });
+    assert.deepEqual(wishes().map((w) => w.loved), [true, false]);
+    await star.post(at + '/thanks', {});
+    assert.deepEqual(wishes().map((w) => w.loved), [true, true]);
+    assert.ok((await mate.get(at)).text.includes('says thank you'));
+    assert.ok((await admin.get('/admin/preview?show=birthday')).text.includes('data-preview'));
+  } finally {
+    const after = readDb();
+    after.users.find((u) => u.id === U.other.id).birthday = '';
+    delete after.birthdayWishes;
+    fs.writeFileSync(DB, JSON.stringify(after));
+  }
+});
+
 test('announcements: employees see them only between the chosen times; admin adds, edits and deletes', async () => {
   const admin = new Client(); await admin.login(U.admin);
   const emp = new Client(); await emp.login(U.other);

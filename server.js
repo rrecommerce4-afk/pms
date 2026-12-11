@@ -9,11 +9,13 @@ const path = require('path');
 const crypto = require('crypto');
 
 const { load, save, seedAdminIfNeeded, todayStr } = require('./db');
-const { topDateStr, dateBadge, dashboardPathForRole, birthdaysToday } = require('./utils');
+const { topDateStr, dateBadge, dashboardPathForRole } = require('./utils');
+const { birthdayParties, partyLine } = require('./lib/birthdays');
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
 const employeeRoutes = require('./routes/employee');
 const viewerRoutes = require('./routes/viewer');
+const birthdayRoutes = require('./routes/birthday');
 const socialRoutes = require('./routes/social');
 const { getStudio } = require('./lib/studio/store');
 const { resolveActor, canSeeSheet } = require('./lib/studio/permissions');
@@ -36,6 +38,7 @@ app.enable('view cache');
 // the task detail slide-over pointed at that task.
 app.locals.taskUrl = (base, id) => base + (base.includes('?') ? '&' : '?') + 'task=' + id;
 app.locals.studioNav = STUDIO_NAV;
+app.locals.partyLine = partyLine;
 
 app.use(express.urlencoded({ extended: true }));
 // `back` is where a form redirects after saving. Only a path on this site is allowed, so a
@@ -75,8 +78,8 @@ app.use((req, res, next) => {
     // A deactivated or removed account is logged out on its next click, not when the session expires.
     if (!user || !user.active) return req.session.destroy(() => res.redirect('/login'));
     req.session.name = user.name;
-    // Today's birthdays: the party banner on every page and the TV board slide. Never the year (age stays private).
-    res.locals.birthdays = birthdaysToday(db.users, todayStr()).map((u) => ({ id: u.id, name: u.name, photo: u.photo || '' }));
+    // Today's birthdays: the party on the dashboards and the TV board slide.
+    res.locals.birthdays = birthdayParties(db, todayStr());
     // Opening a task (?task=<id>) marks its new comment / admin change as seen.
     if (req.method === 'GET' && req.query.task && /^\/(admin|employee)\//.test(req.path)) {
       const opened = db.tasks.find((t) => t.id === Number(req.query.task));
@@ -120,6 +123,7 @@ app.use('/', authRoutes);
 app.use('/admin', adminRoutes);
 app.use('/employee', employeeRoutes);
 app.use('/viewer', viewerRoutes);
+app.use('/birthday', birthdayRoutes);
 app.use('/social-media', socialRoutes);
 app.use('/content-sheet', socialRoutes.sheet);
 
