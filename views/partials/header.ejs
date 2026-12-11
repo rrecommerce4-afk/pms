@@ -195,16 +195,28 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.7 21a2 2 0 01-3.4 0" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span class="ig-bell-count"><%= igAlerts.length %></span>
           </a>
-        <% } else if (typeof taskAlerts !== 'undefined' && taskAlerts.length) { %>
-          <a class="icon-btn" href="/employee/tasks?task=<%= taskAlerts[0].id %>" title="Admin ne task badla: <%= taskAlerts[0].title %>" aria-label="<%= taskAlerts.length %> task changed by admin" style="position:relative">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.7 21a2 2 0 01-3.4 0" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span class="bell-count"><%= taskAlerts.length %></span>
-          </a>
-        <% } else { %>
-        <button class="icon-btn" type="button" title="Notifications">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.7 21a2 2 0 01-3.4 0" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
         <% } %>
+        <% var bell = locals.bellAlerts || []; %>
+        <details class="bell" id="bell">
+          <summary class="icon-btn" title="Notifications" aria-label="Notifications (<%= bell.length %> new)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.7 21a2 2 0 01-3.4 0" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <% if (bell.length) { %><span class="bell-count"><%= bell.length %></span><% } %>
+          </summary>
+          <div class="bell-panel">
+            <div class="bell-head">Notifications</div>
+            <% if (!bell.length) { %><div class="bell-empty">Koi nayi notification nahi hai</div><% } %>
+            <% bell.forEach(function (n) { %>
+              <a class="bell-item" href="<%= n.href %>">
+                <span class="bell-icon" aria-hidden="true"><%= n.icon %></span>
+                <span class="bell-body">
+                  <span class="bell-type"><%= n.type %><span class="bell-time"><%= n.timeLabel %></span></span>
+                  <span class="bell-title"><%= n.title %></span>
+                  <span class="bell-text"><%= n.text %></span>
+                </span>
+              </a>
+            <% }) %>
+          </div>
+        </details>
         <% if (typeof showCreateButton !== 'undefined' && showCreateButton) { %>
           <button class="btn" type="button" id="openCreateTaskBtn">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/></svg>
@@ -230,6 +242,9 @@
       toggle.addEventListener('click', function (e) { e.stopPropagation(); dropdown.classList.toggle('open'); });
       document.addEventListener('click', function (e) { if (!dropdown.contains(e.target) && e.target !== toggle) dropdown.classList.remove('open'); });
     }
+    var bell = document.getElementById('bell');
+    document.addEventListener('click', function (e) { if (!bell.contains(e.target)) bell.open = false; });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') bell.open = false; });
     var form = document.getElementById('topbarFilterForm');
     if (form) {
       var search = document.getElementById('topbarSearch');

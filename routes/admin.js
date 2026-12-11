@@ -329,7 +329,7 @@ router.post('/tasks/:id/update', (req, res) => {
   // An admin changing an employee's own task takes it over: the employee can no longer
   // edit or delete it (see T.ownEditable) and sees a "Changed by admin" badge.
   if (task.isAdditional && task.assignedById !== req.session.userId) task.adminEdited = true;
-  // Puts the task on the assignee's bell until they open it (cleared in routes/employee.js).
+  // Puts the task on the assignee's bell until they open it (cleared in server.js).
   if (task.assignedTo !== req.session.userId) task.adminChangeUnseen = true;
 
   save(db);
@@ -416,7 +416,7 @@ router.post('/tasks/:id/comment', (req, res) => {
   const task = db.tasks.find((t) => t.id === Number(req.params.id));
   const text = (req.body.text || '').trim();
   if (task && text) {
-    task.comments.push({ name: req.session.name, time: new Date().toISOString(), text, feedback: false });
+    T.addComment(db, task, req.session, text, false);
     save(db);
   }
   res.redirect(T.reopenUrl(req.body.back, req.params.id));
@@ -447,7 +447,7 @@ router.post('/tasks/:id/request-changes', (req, res) => {
   if (!feedback) return res.redirect(T.reopenUrl(req.body.back, task.id));
 
   task.status = 'changes';
-  task.comments.push({ name: req.session.name, time: new Date().toISOString(), text: feedback, feedback: true });
+  T.addComment(db, task, req.session, feedback, true);
   logActivity(db, `<b>${T.escapeHtml(req.session.name)}</b> requested changes on "${T.escapeHtml(task.title)}"`);
   save(db);
   res.redirect(T.reopenUrl(req.body.back, task.id));

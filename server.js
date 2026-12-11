@@ -21,6 +21,7 @@ const { STUDIO_NAV } = require('./lib/studio/nav');
 const instagram = require('./lib/studio/instagram');
 const youtube = require('./lib/studio/youtube');
 const posts = require('./lib/studio/posts');
+const T = require('./lib/tasks');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -66,6 +67,8 @@ app.use((req, res, next) => {
   res.locals.sheetAccess = false;
   res.locals.igAlerts = [];
   res.locals.birthdays = [];
+  res.locals.bellAlerts = [];
+  res.locals.hasNewComment = (t) => T.hasNewComment(t, req.session.userId);
   if (req.session.userId) {
     const db = load();
     const user = db.users.find((u) => u.id === req.session.userId);
@@ -74,6 +77,12 @@ app.use((req, res, next) => {
     req.session.name = user.name;
     // Today's birthdays: the party banner on every page and the TV board slide. Never the year (age stays private).
     res.locals.birthdays = birthdaysToday(db.users, todayStr()).map((u) => ({ id: u.id, name: u.name, photo: u.photo || '' }));
+    // Opening a task (?task=<id>) marks its new comment / admin change as seen.
+    if (req.method === 'GET' && req.query.task && /^\/(admin|employee)\//.test(req.path)) {
+      const opened = db.tasks.find((t) => t.id === Number(req.query.task));
+      if (opened && T.markSeen(opened, user.id)) save(db);
+    }
+    res.locals.bellAlerts = T.bellAlerts(db, user.id, req.session.role);
     const studio = getStudio(db);
     const actor = user ? resolveActor(studio, user) : null;
     res.locals.studioAccess = !!(actor && actor.canView && (actor.isManager || studio.settings.teamAccess));

@@ -1,7 +1,7 @@
 <%# One task card. Needs: t (decorated task), pile ('pending' | 'planned' | 'review' | 'done'), pageUrl.
     Optional: showAssignee, showDelete (admin), watchOnly (no Done button). %>
 <% var late = t.overdue && t.status !== 'review' && t.status !== 'completed'; %>
-<article class="tk-card r-<%= t.recurrence || 'none' %><%= pile === 'done' ? ' is-done' : '' %><%= late ? ' is-overdue' : '' %>">
+<article class="tk-card r-<%= t.recurrence || 'none' %><%= pile === 'done' ? ' is-done' : '' %><%= late ? ' is-overdue' : '' %><%= hasNewComment(t) ? ' has-comment' : '' %>">
   <div class="tk-top">
     <a class="tk-title" href="<%= taskUrl(pageUrl, t.id) %>"><%= t.title %></a>
     <% if (pile === 'done') { %><span class="tk-tick" aria-hidden="true">✓</span><% } %>
@@ -9,6 +9,7 @@
   <div class="tk-id"><span class="tk-type"><%= t.recurText || 'One-time' %></span> TSK-<%= t.id %><% if (t.multiDay && pile === 'pending' && !t.overdue) { %> &middot; Day <%= t.dayNo %> of <%= t.dayTotal %><% } %></div>
   <% if (locals.showAssignee) { %><div class="tk-who"><span class="mini-avatar"><%= t.assigneeInitials %></span><%= t.assigneeName %></div><% } %>
   <div class="tk-badges">
+    <%- include('comment-badge', { t: t }) %>
     <span class="status-pill <%= t.statusPill %>"><%= t.statusLabel %></span>
     <span class="badge p-<%= t.priority %>"><%= t.priorityText %></span>
     <% if (late) { %><span class="attn-badge overdue"><%= t.overdueDaysCount %> day<%= t.overdueDaysCount > 1 ? 's' : '' %> late</span><% } %>

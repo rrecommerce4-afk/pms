@@ -1,0 +1,2 @@
+<%# Shows that a task has comments; highlighted until this user opens the task. Needs: t. %>
+<% if (hasNewComment(t)) { %><span class="cmt-badge new">💬 New comment</span><% } else if (t.comments.length) { %><span class="cmt-badge" title="<%= t.comments.length %> comment<%= t.comments.length > 1 ? 's' : '' %>">💬 <%= t.comments.length %></span><% } %>

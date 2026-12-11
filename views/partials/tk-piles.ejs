@@ -1,4 +1,4 @@
-<%# Task cards in four coloured piles. Needs: tasks (decorated), todayIso, pageUrl.
+<%# Task cards in four coloured piles, under a "New comments" pile when there is one to read. Needs: tasks (decorated), todayIso, pageUrl.
     Optional: showAssignee, showDelete (admin), watchOnly (looking at other people's tasks: no Done button). %>
 <%
   // Four clear piles. Pending = needs work now (late, due today, already running or started).
@@ -16,15 +16,17 @@
     { key: 'review', label: 'In review', icon: '👀', hint: 'Waiting for admin', empty: '' },
     { key: 'done', label: 'Completed', icon: '✅', hint: 'Finished', empty: 'Nothing completed yet.' }
   ];
+  // A task with a new comment sits at the very top until it is opened, then goes back to its own pile.
+  piles.unshift({ key: 'comments', label: 'New comments', icon: '💬', hint: 'Open to read', empty: '' });
   piles.forEach(function (p) {
-    p.tasks = tasks.filter(function (t) { return pileOf(t) === p.key; }).sort(function (a, b) {
+    p.tasks = tasks.filter(function (t) { return (hasNewComment(t) ? 'comments' : pileOf(t)) === p.key; }).sort(function (a, b) {
       // Late work first, then by due date; finished work newest first.
       if (p.key === 'done') return (b.completedAt || '').localeCompare(a.completedAt || '');
       return (late(b) ? 1 : 0) - (late(a) ? 1 : 0) || (a.dueDate || '').localeCompare(b.dueDate || '');
     });
   });
-  // "In review" only appears when something is waiting.
-  piles = piles.filter(function (p) { return p.key !== 'review' || p.tasks.length; });
+  // "New comments" and "In review" only appear when something is waiting.
+  piles = piles.filter(function (p) { return (p.key !== 'review' && p.key !== 'comments') || p.tasks.length; });
 %>
 <div class="tk-chips" role="group" aria-label="Show">
   <button type="button" class="tk-chip all" data-tk-filter="all" aria-pressed="true">All <b><%= tasks.length %></b></button>
@@ -46,7 +48,7 @@
     <% } else { %>
       <div class="tk-grid">
         <% p.tasks.forEach(function (t) { %>
-          <%- include('tk-card', { t: t, pile: p.key, pageUrl: pageUrl, showAssignee: locals.showAssignee, showDelete: locals.showDelete, watchOnly: locals.watchOnly }) %>
+          <%- include('tk-card', { t: t, pile: pileOf(t), pageUrl: pageUrl, showAssignee: locals.showAssignee, showDelete: locals.showDelete, watchOnly: locals.watchOnly }) %>
         <% }) %>
       </div>
     <% } %>

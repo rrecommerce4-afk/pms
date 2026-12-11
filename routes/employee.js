@@ -54,11 +54,6 @@ function currentHead(db, req) {
 router.use((req, res, next) => {
   const db = load();
   const mine = db.tasks.filter((t) => t.assignedTo === req.session.userId);
-  // Opening a task marks the admin's change to it as seen, which takes it off the bell.
-  const opened = req.method === 'GET' && req.query.task &&
-    mine.find((t) => t.id === Number(req.query.task) && t.adminChangeUnseen);
-  if (opened) { delete opened.adminChangeUnseen; save(db); }
-  res.locals.taskAlerts = mine.filter((t) => t.adminChangeUnseen).map((t) => ({ id: t.id, title: t.title }));
   res.locals.navCounts = { myTasks: mine.length };
   const head = currentHead(db, req);
   res.locals.isDeptHead = !!head;
@@ -427,7 +422,7 @@ router.post('/tasks/:id/comment', (req, res) => {
   const task = myTask(db, req.params.id, req.session.userId);
   const text = (req.body.text || '').trim();
   if (task && text) {
-    task.comments.push({ name: req.session.name, time: new Date().toISOString(), text, feedback: false });
+    T.addComment(db, task, req.session, text, false);
     save(db);
   }
   res.redirect(T.reopenUrl(req.body.back, req.params.id));

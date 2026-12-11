@@ -179,6 +179,36 @@ test('general PMS task workflow, review and to-do list are unaffected', async ()
   assert.equal(readDb().socialStudio.reels.length, 0, 'general tasks never create Studio records');
 });
 
+test('a comment shows as a notification and lifts its task to the top until the other person opens it', async () => {
+  const admin = await as(U.admin);
+  const emp = await as(U.bansi);
+  const today = new Date().toISOString().slice(0, 10);
+  await admin.post('/admin/tasks', { title: 'Commented task', description: 'x', assignedTo: String(U.bansi.id), priority: 'medium', recurrence: 'none', startDate: today, dueDate: today });
+  const id = readDb().tasks.find((t) => t.title === 'Commented task').id;
+  const lifted = /data-tk-pile="comments"/;
+
+  await admin.post(`/admin/tasks/${id}/comment`, { text: 'Please <b>check</b>' });
+  const list = (await emp.get('/employee/tasks')).text;
+  assert.match(list, lifted);
+  assert.match(list, /class="bell-type">New comment/);
+  assert.match(list, /Test Admin: Please &lt;b&gt;check/);
+  assert.match((await emp.get('/leaderboard')).text, /class="bell-type">New comment/, 'bell works on every page');
+  assert.match((await emp.get('/employee/tasks?view=kanban')).text, /cmt-badge new/);
+  assert.doesNotMatch((await admin.get('/admin/tasks')).text, lifted, 'not for the person who wrote it');
+
+  const opened = (await emp.get(`/employee/tasks?task=${id}`)).text;
+  assert.match(opened, /href="#taskComments"/);
+  assert.doesNotMatch(opened, lifted);
+
+  await emp.post(`/employee/tasks/${id}/comment`, { text: 'Done sir' });
+  assert.match((await admin.get('/admin/tasks')).text, lifted);
+  assert.doesNotMatch((await admin.get(`/admin/tasks?task=${id}`)).text, lifted);
+
+  await admin.post(`/admin/tasks/${id}/request-changes`, { feedback: 'Redo it' });
+  assert.match((await emp.get('/employee/dashboard')).text, /class="bell-type">Changes requested/);
+  await admin.post(`/admin/tasks/${id}/delete`, {});
+});
+
 test('an employee adds, edits and deletes their own tasks; repeats roll over; an admin edit locks the task', async () => {
   const admin = await as(U.admin);
   const emp = await as(U.bansi);
