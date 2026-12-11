@@ -45,10 +45,6 @@
           My Tasks
           <% if (typeof navCounts !== 'undefined' && navCounts.myTasks) { %><span class="tag-count"><%= navCounts.myTasks %></span><% } %>
         </a>
-        <a class="nav-link <%= path && path.startsWith('/admin/todos') ? 'active' : '' %>" href="/admin/todos">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="2"/><path d="M4.5 7l1.2 1.2L7.8 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><rect x="3" y="14" width="6" height="6" rx="1.2" stroke="currentColor" stroke-width="2"/><path d="M13 7h8M13 17h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          To Do List
-        </a>
         <a class="nav-link <%= path && path.startsWith('/admin/review') ? 'active' : '' %>" href="/admin/review">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M9 11l3 3L22 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           Review &amp; Approval
@@ -70,6 +66,10 @@
         <a class="nav-link <%= path && path.startsWith('/admin/missed') ? 'active' : '' %>" href="/admin/missed">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           Missed Tasks
+        </a>
+        <a class="nav-link <%= path && path.startsWith('/admin/late') ? 'active' : '' %>" href="/admin/late">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="8" stroke="currentColor" stroke-width="2"/><path d="M12 9v4l2.5 2M5 3L2 6M22 6l-3-3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Late Tasks
         </a>
         <a class="nav-link <%= path && path.startsWith('/admin/workload') ? 'active' : '' %>" href="/admin/workload">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="2"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>

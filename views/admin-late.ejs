@@ -1,0 +1,79 @@
+<%- include('partials/header') %>
+<div class="container container-wide">
+  <div class="page-head">
+    <div>
+      <div class="eyebrow-date">ADMIN OVERVIEW</div>
+      <h1><%= heading %></h1>
+      <p>Jo task apne din ke baad complete hua, woh yahan dikhega. Date filter = jis din kaam complete hua.</p>
+    </div>
+  </div>
+
+  <div class="tk-viewbar">
+    <%- include('partials/day-bar', {
+      ranges: [{ label: 'Last 7 days', days: 7 }, { label: 'Last 30 days', days: 30 }, { label: 'Last 90 days', days: 90 }] }) %>
+  </div>
+
+  <% if (byEmployee.length) { %>
+    <div class="list-card" style="margin-bottom:16px;">
+      <div class="list-card-head section-card-head"><h2>Late by Employee</h2></div>
+      <div class="workload-list">
+        <% byEmployee.forEach(function (e) { %>
+          <a class="wl-row" href="/admin/late?employee=<%= e.id %><%= days ? '&days=' + days : '' %><%= filters.from ? '&from=' + filters.from : '' %><%= filters.to ? '&to=' + filters.to : '' %>">
+            <div class="wl-avatar"><%= e.initials %></div>
+            <div><div class="wl-name"><%= e.name %></div></div>
+            <div></div>
+            <div class="wl-stats">
+              <div class="wl-stat"><div class="wl-stat-val"><%= e.count %></div><div class="wl-stat-label">LATE</div></div>
+            </div>
+          </a>
+        <% }) %>
+      </div>
+    </div>
+  <% } %>
+
+  <div class="list-card">
+    <div class="cal-toolbar">
+      <div class="cal-toolbar-left">
+        <form method="GET" action="/admin/late" style="display:flex;gap:10px;flex-wrap:wrap;">
+          <select class="filter-select" name="employee" aria-label="Employee" onchange="this.form.submit()">
+            <option value="all" <%= employeeFilter === 'all' ? 'selected' : '' %>>All employees</option>
+            <% employees.forEach(function (e) { %>
+              <option value="<%= e.id %>" <%= String(employeeFilter) === String(e.id) ? 'selected' : '' %>><%= e.name %></option>
+            <% }) %>
+          </select>
+          <% if (filters.from) { %><input type="hidden" name="from" value="<%= filters.from %>"><% } if (filters.to) { %><input type="hidden" name="to" value="<%= filters.to %>"><% } if (days) { %><input type="hidden" name="days" value="<%= days %>"><% } %>
+        </form>
+      </div>
+      <div class="cal-toolbar-right"><span class="attn-badge late">⏰ <%= rows.length %> late</span></div>
+    </div>
+
+    <% if (!rows.length) { %>
+      <div class="empty-state"><div class="empty-state-title">No late tasks.</div><div class="empty-state-sub">Jab koi task apne din ke baad complete hoga, woh yahan aa jayega.</div></div>
+    <% } else { %>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>Task Name</th><th>Employee</th><th>Due Date</th><th>Completed On</th><th>Late By</th><th></th></tr>
+          </thead>
+          <tbody>
+            <% rows.forEach(function (r) { var t = r.task; %>
+              <tr>
+                <td>
+                  <div style="font-weight:600;color:var(--text);"><%= t.title %></div>
+                  <div class="task-id"><%= t.recurText || 'One-time' %> &middot; TSK-<%= t.id %></div>
+                </td>
+                <td><div class="name-cell"><div class="mini-avatar"><%= t.assigneeInitials %></div><%= t.assigneeName %></div></td>
+                <td><div class="due-cell"><%= r.dueLabel %></div></td>
+                <td><div class="due-cell"><%= r.doneLabel %></div></td>
+                <td><span class="attn-badge late"><%= r.daysLate %> day<%= r.daysLate > 1 ? 's' : '' %></span></td>
+                <td><div class="row-actions-cell"><a href="/admin/tasks?task=<%= t.id %>" class="btn small outline">View</a></div></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </div>
+</div>
+<%- include('partials/task-modal') %>
+<%- include('partials/footer') %>

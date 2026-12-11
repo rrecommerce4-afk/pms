@@ -140,7 +140,7 @@ test('existing login, logout and role dashboards still work', async () => {
   assert.equal(bad.status, 200);
   assert.match(bad.text, /Invalid email or password/);
   const routes = {
-    admin: ['/admin/dashboard', '/admin/tasks', '/admin/my-tasks', '/admin/todos', '/admin/review', '/admin/calendar', '/admin/announcements', '/admin/missed', '/admin/workload', '/admin/reports', '/admin/settings', '/admin/settings?tab=departments', '/admin/day', '/admin/preview', '/admin/preview?show=broken', '/admin/preview?show=rejected', '/admin/preview?show=saved', '/admin/dashboard?view=kanban'],
+    admin: ['/admin/dashboard', '/admin/tasks', '/admin/my-tasks', '/admin/todos', '/admin/review', '/admin/calendar', '/admin/announcements', '/admin/missed', '/admin/late', '/admin/workload', '/admin/reports', '/admin/settings', '/admin/settings?tab=departments', '/admin/day', '/admin/preview', '/admin/preview?show=broken', '/admin/preview?show=rejected', '/admin/preview?show=saved', '/admin/dashboard?view=kanban'],
     bansi: ['/employee/dashboard', '/employee/tasks', '/employee/todos', '/employee/calendar', '/employee/submitted', '/employee/completed', '/employee/tasks?view=kanban', '/employee/dashboard?view=kanban'],
     head: ['/employee/dashboard', '/employee/department'],
     viewer: ['/viewer/dashboard', '/viewer/tracker']
@@ -1368,6 +1368,14 @@ test('A missed task done afterwards moves to Completed marked Late; a slow appro
 
     await emp.post('/employee/tasks/991002/complete-direct', { stay: '1' });
     assert.match(card((await emp.get('/employee/tasks')).text, 'Late own')[0], /Late &middot; 3 days/);
+
+    // Both are on the admin's Late Tasks page, by the day they were finished; it is for admins only.
+    const lateRows = async (qs) => { const html = (await admin.get('/admin/late' + qs)).text; return ['Late daily', 'Late own'].map((title) => html.split(title).length - 1).join(); };
+    assert.equal(await lateRows(''), '1,1');
+    assert.equal(await lateRows('?from=' + today + '&to=' + today + '&employee=' + U.other.id), '1,1');
+    assert.equal(await lateRows('?to=' + day(-1)), '0,0');
+    assert.equal(await lateRows('?employee=' + U.bansi.id), '0,0');
+    assert.equal((await emp.get('/admin/late')).status, 403);
 
     // Sent for review on its due date, approved days later: not late.
     await emp.post('/employee/tasks/991003/submit-review', {});

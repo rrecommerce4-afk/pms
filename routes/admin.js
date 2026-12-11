@@ -170,6 +170,23 @@ router.get('/missed', (req, res) => {
   });
 });
 
+// Work that was finished, but after its day.
+router.get('/late', (req, res) => {
+  const { today, employees, decorated } = loadCommon();
+  const employeeFilter = req.query.employee || 'all';
+  const { from, to } = T.dayRange(req.query);
+  const days = !from && !to && ['7', '30', '90'].includes(req.query.days) ? Number(req.query.days) : 0;
+  const rows = T.lateEntries(decorated, { employee: employeeFilter, days, from, to }, today);
+
+  res.render('admin-late', {
+    crumb: 'Late Tasks', heading: 'Late Tasks',
+    rows, byEmployee: T.missedByEmployee(rows),
+    employees, employeeFilter, days, filters: { from, to, employee: employeeFilter },
+    pageUrl: pageUrl(req),
+    showCreateButton: true
+  });
+});
+
 // Holidays are off days: a Daily task left undone on one isn't counted as missed.
 router.post('/holidays', (req, res) => {
   const db = load();
